@@ -898,7 +898,7 @@
       "id": 100261,
       "name": "G00 1st.F∞;",
       "normalizedName": "G00 1st.F∞;",
-      "description": "出遅れていない場合最終直線で\n3番手以内だと速度が上がる\n先団をキープしていた場合は\nすごく上がる",
+      "description": "最終直線で3番手以内だと速度が上がる\n前方をキープしていた場合は\nすごく上がる",
       "rarity": 5,
       "groupId": 10026,
       "groupRate": 1,
@@ -4847,6 +4847,25 @@
       "conditionMask": 1056
     },
     {
+      "id": 111111,
+      "name": "夜空結ぶribbon",
+      "normalizedName": "夜空結ぶribbon",
+      "description": "中盤に追い抜かれて中団以降にいると\nレース後半にわずかに前に出続ける\n中距離ならその後終盤以降に\n追い抜くと短い間すごく前に出る",
+      "rarity": 5,
+      "groupId": 11111,
+      "groupRate": 1,
+      "gradeValue": 340,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 5,
+      "iconId": 0,
+      "dispOrder": 10,
+      "distanceTypes": [],
+      "runningStyles": [],
+      "groundTypes": [],
+      "conditionMask": 1024
+    },
+    {
       "id": 111131,
       "name": "渚のヴィーナスタイム♡",
       "normalizedName": "渚のヴィーナスタイム♡",
@@ -4902,6 +4921,25 @@
       "runningStyles": [],
       "groundTypes": [],
       "conditionMask": 1024
+    },
+    {
+      "id": 111211,
+      "name": "届くは天使のオベーション",
+      "normalizedName": "届くは天使のオベーション",
+      "description": "レース後半に中団以降だと短い間\n前に出る、短距離かマイルレースなら\nその後追い抜こうとすると持久力を少し\n使って短い間前に出る＜追込・芝＞",
+      "rarity": 5,
+      "groupId": 11121,
+      "groupRate": 1,
+      "gradeValue": 340,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 5,
+      "iconId": 0,
+      "dispOrder": 10,
+      "distanceTypes": [],
+      "runningStyles": [],
+      "groundTypes": [],
+      "conditionMask": 1408
     },
     {
       "id": 111241,
@@ -6358,7 +6396,7 @@
       "id": 900261,
       "name": "G00 1st.F∞;",
       "normalizedName": "G00 1st.F∞;",
-      "description": "出遅れていない場合最終直線で\n3番手以内だと速度がわずかに上がる\n先団をキープしていた場合は少し上がる",
+      "description": "最終直線で3番手以内だと\n速度がわずかに上がる\n前方をキープしていた場合は少し上がる",
       "rarity": 1,
       "groupId": 90026,
       "groupRate": 2,
@@ -10380,6 +10418,25 @@
       "conditionMask": 1056
     },
     {
+      "id": 911111,
+      "name": "夜空結ぶribbon",
+      "normalizedName": "夜空結ぶribbon",
+      "description": "中盤に追い抜かれて中団以降にいると\nレース後半にほんのわずかに前に\n出続ける、中距離ならその後終盤以降に\n追い抜くと短い間少し前に出る",
+      "rarity": 1,
+      "groupId": 91111,
+      "groupRate": 2,
+      "gradeValue": 180,
+      "needSkillPoint": 200,
+      "uniqueSkillId1": 111111,
+      "skillCategory": 5,
+      "iconId": 0,
+      "dispOrder": 30,
+      "distanceTypes": [],
+      "runningStyles": [],
+      "groundTypes": [],
+      "conditionMask": 1024
+    },
+    {
       "id": 911131,
       "name": "渚のヴィーナスタイム♡",
       "normalizedName": "渚のヴィーナスタイム♡",
@@ -10437,6 +10494,29 @@
       "runningStyles": [],
       "groundTypes": [],
       "conditionMask": 1024
+    },
+    {
+      "id": 911211,
+      "name": "届くは天使のオベーション",
+      "normalizedName": "届くは天使のオベーション",
+      "description": "レース後半に中団以降だと\n短い間わずかに前に出る＜追込・芝＞",
+      "rarity": 1,
+      "groupId": 91121,
+      "groupRate": 2,
+      "gradeValue": 180,
+      "needSkillPoint": 200,
+      "uniqueSkillId1": 111211,
+      "skillCategory": 5,
+      "iconId": 0,
+      "dispOrder": 30,
+      "distanceTypes": [],
+      "runningStyles": [
+        4
+      ],
+      "groundTypes": [
+        1
+      ],
+      "conditionMask": 1408
     },
     {
       "id": 911241,
@@ -11344,6 +11424,27 @@
       "runningStyles": [],
       "groundTypes": [],
       "conditionMask": 8192
+    },
+    {
+      "id": 111901121,
+      "name": "暮れに刻む誉れ",
+      "normalizedName": "暮れに刻む誉れ",
+      "description": "中山の2500mならスピードとパワーが\n上がる、その後残り1000mまで後方を\nキープするとラストスパートの最中なら\n加速力がわずかに上がる＜作戦・追込＞",
+      "rarity": 6,
+      "groupId": 11190112,
+      "groupRate": 1,
+      "gradeValue": 508,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 0,
+      "iconId": 0,
+      "dispOrder": 1000,
+      "distanceTypes": [],
+      "runningStyles": [
+        4
+      ],
+      "groundTypes": [],
+      "conditionMask": 10368
     },
     {
       "id": 200011,
@@ -16163,7 +16264,7 @@
       "id": 102601111,
       "name": "クロックアップ",
       "normalizedName": "クロックアップ",
-      "description": "スタート時に加速力がすごく上がる\n＜作戦・逃げ＞",
+      "description": "スタート時に加速力がすごく上がる\n東京レース場の2400mのレースなら\nものすごく上がる＜作戦・逃げ＞",
       "rarity": 6,
       "groupId": 10260111,
       "groupRate": 1,
@@ -18371,6 +18472,28 @@
       "conditionMask": 3073
     },
     {
+      "id": 112102111,
+      "name": "エクラドレの剣閃",
+      "normalizedName": "エクラドレの剣閃",
+      "description": "レース終盤のどこかで\n加速力がすごく上がる、または\n全開スパート発動時にしばらくの間\n前に出る＜短距離/マイル＞",
+      "rarity": 6,
+      "groupId": 11210211,
+      "groupRate": 1,
+      "gradeValue": 633,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 20046,
+      "dispOrder": 2520,
+      "distanceTypes": [
+        1,
+        2
+      ],
+      "runningStyles": [],
+      "groundTypes": [],
+      "conditionMask": 3075
+    },
+    {
       "id": 200652,
       "name": "スプリントギア",
       "normalizedName": "スプリントギア",
@@ -18880,14 +19003,14 @@
       "id": 102601211,
       "name": "困難を乗り越える者",
       "normalizedName": "困難を乗り越える者",
-      "description": "レース中盤のどこかで3番手以内だと\n持久力を回復し速度がわずかに上がる\n＜中距離＞",
+      "description": "中盤突入時に持久力を回復する\nその後中盤のどこかで前方だと\n速度がわずかに上がる＜中距離＞",
       "rarity": 6,
       "groupId": 10260121,
       "groupRate": 1,
       "gradeValue": 633,
       "needSkillPoint": 0,
       "uniqueSkillId1": 0,
-      "skillCategory": 2,
+      "skillCategory": 1,
       "iconId": 20026,
       "dispOrder": 2640,
       "distanceTypes": [
@@ -29641,6 +29764,27 @@
       "conditionMask": 1040
     },
     {
+      "id": 102601311,
+      "name": "“常識”を超えて",
+      "normalizedName": "“常識”を超えて",
+      "description": "中盤始めのどこかで持久力をすごく使っ\nて速度がすごく上がる、東京レース場の\n2400mのレースならその後終盤に\n加速力がわずかに上がる＜作戦・逃げ＞",
+      "rarity": 6,
+      "groupId": 10260131,
+      "groupRate": 1,
+      "gradeValue": 633,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 2,
+      "iconId": 0,
+      "dispOrder": 22040,
+      "distanceTypes": [],
+      "runningStyles": [
+        1
+      ],
+      "groundTypes": [],
+      "conditionMask": 3088
+    },
+    {
       "id": 106601111,
       "name": "出力1000万%！！",
       "normalizedName": "出力1000万%！！",
@@ -29815,6 +29959,28 @@
       "runningStyles": [],
       "groundTypes": [],
       "conditionMask": 2051
+    },
+    {
+      "id": 112102211,
+      "name": "聖なるサーベラージュ",
+      "normalizedName": "聖なるサーベラージュ",
+      "description": "レース終盤以降に追い抜こうとすると\n加速力がすごく上がる、または\n全開スパート発動時にしばらくの間\n前に出る＜短距離/マイル＞",
+      "rarity": 6,
+      "groupId": 11210221,
+      "groupRate": 1,
+      "gradeValue": 633,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 20046,
+      "dispOrder": 22060,
+      "distanceTypes": [
+        1,
+        2
+      ],
+      "runningStyles": [],
+      "groundTypes": [],
+      "conditionMask": 3075
     },
     {
       "id": 202402,
@@ -43913,6 +44079,251 @@
       "conditionMask": 1088
     },
     {
+      "id": 204781,
+      "name": "最適解",
+      "normalizedName": "最適解",
+      "description": "レース中盤のどこかで中団以降だと\n速度が上がる＜差し・長距離＞",
+      "rarity": 2,
+      "groupId": 20478,
+      "groupRate": 2,
+      "gradeValue": 508,
+      "needSkillPoint": 170,
+      "uniqueSkillId1": 0,
+      "skillCategory": 2,
+      "iconId": 0,
+      "dispOrder": 26650,
+      "distanceTypes": [
+        4
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 1096
+    },
+    {
+      "id": 204782,
+      "name": "勝利の糸口",
+      "normalizedName": "勝利の糸口",
+      "description": "レース中盤のどこかで中団以降だと\n速度がわずかに上がる＜差し・長距離＞",
+      "rarity": 1,
+      "groupId": 20478,
+      "groupRate": 1,
+      "gradeValue": 217,
+      "needSkillPoint": 170,
+      "uniqueSkillId1": 0,
+      "skillCategory": 2,
+      "iconId": 0,
+      "dispOrder": 26660,
+      "distanceTypes": [
+        4
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 1096
+    },
+    {
+      "id": 204821,
+      "name": "好循環",
+      "normalizedName": "好循環",
+      "description": "いずれかのコーナーのどこかで前方だと\n前に出る＜作戦・先行＞",
+      "rarity": 2,
+      "groupId": 20482,
+      "groupRate": 2,
+      "gradeValue": 508,
+      "needSkillPoint": 180,
+      "uniqueSkillId1": 0,
+      "skillCategory": 4,
+      "iconId": 0,
+      "dispOrder": 26670,
+      "distanceTypes": [],
+      "runningStyles": [
+        2
+      ],
+      "groundTypes": [],
+      "conditionMask": 1056
+    },
+    {
+      "id": 204822,
+      "name": "軌道に乗って",
+      "normalizedName": "軌道に乗って",
+      "description": "いずれかのコーナーのどこかで前方だと\nわずかに前に出る＜作戦・先行＞",
+      "rarity": 1,
+      "groupId": 20482,
+      "groupRate": 1,
+      "gradeValue": 217,
+      "needSkillPoint": 180,
+      "uniqueSkillId1": 0,
+      "skillCategory": 4,
+      "iconId": 0,
+      "dispOrder": 26680,
+      "distanceTypes": [],
+      "runningStyles": [
+        2
+      ],
+      "groundTypes": [],
+      "conditionMask": 1056
+    },
+    {
+      "id": 204921,
+      "name": "面壁九年",
+      "normalizedName": "面壁九年",
+      "description": "レース後半のどこかで前に出る\n＜作戦・差し＞",
+      "rarity": 2,
+      "groupId": 20492,
+      "groupRate": 2,
+      "gradeValue": 508,
+      "needSkillPoint": 180,
+      "uniqueSkillId1": 0,
+      "skillCategory": 4,
+      "iconId": 0,
+      "dispOrder": 26690,
+      "distanceTypes": [],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 1088
+    },
+    {
+      "id": 111102111,
+      "name": "百研一踏",
+      "normalizedName": "百研一踏",
+      "description": "レース後半のどこかですごく前に出る\n＜作戦・差し＞",
+      "rarity": 6,
+      "groupId": 11110211,
+      "groupRate": 1,
+      "gradeValue": 633,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 4,
+      "iconId": 0,
+      "dispOrder": 26690,
+      "distanceTypes": [],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 1088
+    },
+    {
+      "id": 204922,
+      "name": "誠実な一歩",
+      "normalizedName": "誠実な一歩",
+      "description": "レース後半のどこかでわずかに前に出る\n＜作戦・差し＞",
+      "rarity": 1,
+      "groupId": 20492,
+      "groupRate": 1,
+      "gradeValue": 217,
+      "needSkillPoint": 180,
+      "uniqueSkillId1": 0,
+      "skillCategory": 4,
+      "iconId": 0,
+      "dispOrder": 26700,
+      "distanceTypes": [],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 1088
+    },
+    {
+      "id": 204941,
+      "name": "閃脚気鋭・急",
+      "normalizedName": "閃脚気鋭・急",
+      "description": "ラストスパートの最中なら\n加速力がわずかに上がる\n＜差し・中距離＞",
+      "rarity": 2,
+      "groupId": 20494,
+      "groupRate": 3,
+      "gradeValue": 508,
+      "needSkillPoint": 150,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 0,
+      "dispOrder": 26710,
+      "distanceTypes": [
+        3
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 2116
+    },
+    {
+      "id": 111102211,
+      "name": "Sparkling Steps",
+      "normalizedName": "Sparkling Steps",
+      "description": "ラストスパートの最中なら\n加速力がわずかに上がる\nさらに芝のレースなら少し前に出る\n＜差し・中距離＞",
+      "rarity": 6,
+      "groupId": 11110221,
+      "groupRate": 1,
+      "gradeValue": 633,
+      "needSkillPoint": 0,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 0,
+      "dispOrder": 26710,
+      "distanceTypes": [
+        3
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [
+        1
+      ],
+      "conditionMask": 3396
+    },
+    {
+      "id": 204942,
+      "name": "閃脚気鋭・破",
+      "normalizedName": "閃脚気鋭・破",
+      "description": "レース終盤始めの早めのどこかで\n加速力がわずかに上がる\n＜差し・中距離＞",
+      "rarity": 1,
+      "groupId": 20494,
+      "groupRate": 2,
+      "gradeValue": 262,
+      "needSkillPoint": 110,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 0,
+      "dispOrder": 26720,
+      "distanceTypes": [
+        3
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 2116
+    },
+    {
+      "id": 204943,
+      "name": "閃脚気鋭・序",
+      "normalizedName": "閃脚気鋭・序",
+      "description": "レース終盤始めのどこかで\n加速力がわずかに上がる\n＜差し・中距離＞",
+      "rarity": 1,
+      "groupId": 20494,
+      "groupRate": 1,
+      "gradeValue": 217,
+      "needSkillPoint": 100,
+      "uniqueSkillId1": 0,
+      "skillCategory": 3,
+      "iconId": 0,
+      "dispOrder": 26730,
+      "distanceTypes": [
+        3
+      ],
+      "runningStyles": [
+        3
+      ],
+      "groundTypes": [],
+      "conditionMask": 2116
+    },
+    {
       "id": 210011,
       "name": "アオハル燃焼・速",
       "normalizedName": "アオハル燃焼・速",
@@ -47128,6 +47539,22 @@
           {
             "mask": 1024,
             "count": 3
+          }
+        ]
+      ]
+    },
+    {
+      "cardId": 102601,
+      "cardName": "[MB-19890425]ミホノブルボン",
+      "slotRank": 7,
+      "baseSkillId": 202391,
+      "upgradeId": 102601311,
+      "evolvedSkillId": 102601311,
+      "requiredSkillConditions": [
+        [
+          {
+            "mask": 16,
+            "count": 2
           }
         ]
       ]
@@ -52347,6 +52774,30 @@
       "evolvedSkillId": 111101211
     },
     {
+      "cardId": 111102,
+      "cardName": "[ソアー・ウィズ・ドリームズ]エアメサイア",
+      "slotRank": 3,
+      "baseSkillId": 204921,
+      "upgradeId": 111102111,
+      "evolvedSkillId": 111102111,
+      "requiredSkillConditions": [
+        [
+          {
+            "mask": 64,
+            "count": 2
+          }
+        ]
+      ]
+    },
+    {
+      "cardId": 111102,
+      "cardName": "[ソアー・ウィズ・ドリームズ]エアメサイア",
+      "slotRank": 5,
+      "baseSkillId": 204941,
+      "upgradeId": 111102211,
+      "evolvedSkillId": 111102211
+    },
+    {
       "cardId": 111201,
       "cardName": "[Daring Darling!]デアリングハート",
       "slotRank": 3,
@@ -52617,6 +53068,22 @@
     {
       "cardId": 111901,
       "cardName": "[夢路のよすが]ドリームジャーニー",
+      "slotRank": 3,
+      "baseSkillId": 200014,
+      "upgradeId": 111901121,
+      "evolvedSkillId": 111901121,
+      "requiredSkillConditions": [
+        [
+          {
+            "mask": 128,
+            "count": 2
+          }
+        ]
+      ]
+    },
+    {
+      "cardId": 111901,
+      "cardName": "[夢路のよすが]ドリームジャーニー",
       "slotRank": 5,
       "baseSkillId": 203001,
       "upgradeId": 111901211,
@@ -52701,6 +53168,34 @@
       "baseSkillId": 202401,
       "upgradeId": 112101211,
       "evolvedSkillId": 112101211,
+      "requiredSkillConditions": [
+        [
+          {
+            "mask": 1,
+            "count": 2
+          },
+          {
+            "mask": 2,
+            "count": 2
+          }
+        ]
+      ]
+    },
+    {
+      "cardId": 112102,
+      "cardName": "[Décoration sacrée]デュランダル",
+      "slotRank": 3,
+      "baseSkillId": 200651,
+      "upgradeId": 112102111,
+      "evolvedSkillId": 112102111
+    },
+    {
+      "cardId": 112102,
+      "cardName": "[Décoration sacrée]デュランダル",
+      "slotRank": 5,
+      "baseSkillId": 202401,
+      "upgradeId": 112102211,
+      "evolvedSkillId": 112102211,
       "requiredSkillConditions": [
         [
           {
@@ -58550,6 +59045,25 @@
       }
     },
     {
+      "cardId": 111102,
+      "charaId": 1111,
+      "cardTitle": "[ソアー・ウィズ・ドリームズ]",
+      "charaName": "エアメサイア",
+      "uniqueSkillId": 111111,
+      "defaultAptitudes": {
+        "turf": 7,
+        "dirt": 1,
+        "short": 5,
+        "mile": 6,
+        "middle": 7,
+        "long": 1,
+        "nige": 1,
+        "senkou": 6,
+        "sashi": 7,
+        "oikomi": 3
+      }
+    },
+    {
       "cardId": 111201,
       "charaId": 1112,
       "cardTitle": "[Daring Darling!]",
@@ -58783,6 +59297,25 @@
       "cardTitle": "[Chevalier fidèle]",
       "charaName": "デュランダル",
       "uniqueSkillId": 101211,
+      "defaultAptitudes": {
+        "turf": 7,
+        "dirt": 1,
+        "short": 7,
+        "mile": 7,
+        "middle": 2,
+        "long": 1,
+        "nige": 1,
+        "senkou": 1,
+        "sashi": 5,
+        "oikomi": 7
+      }
+    },
+    {
+      "cardId": 112102,
+      "charaId": 1121,
+      "cardTitle": "[Décoration sacrée]",
+      "charaName": "デュランダル",
+      "uniqueSkillId": 111211,
       "defaultAptitudes": {
         "turf": 7,
         "dirt": 1,
