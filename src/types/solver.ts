@@ -46,8 +46,12 @@ export interface SolverResult {
   totalAdditionalGrade: number; // 増加評価点 (+XXXX pt)
   spentSp: number; // 推奨スキル群の消費SP合計
   remainingSp: number; // 余りSP (所持SP - 消費SP)
+  isOverBudget?: boolean; // ロック合計が所持SPを超過しているか
+  shortageSp?: number; // 超過時の不足SP (spentSp - availableSp)
+  hasUnverifiedEvoConditions?: boolean; // 白スキル未スキャンのためスキル所持数条件を仮達成扱いしたか
   recommendedSkills: RecommendedSkill[]; // 今すぐ [+] を押すべきスキル一覧
   evolutionRecommendations: EvolutionRecommendation[]; // 進化選択ガイド
   skillBonusTotal?: number;
+  totalAdditionalScore?: number; // 技能試験モードの総増加スコア（推奨スキル + 既取得進化増分）
   scoreBreakdown?: SkillTestScoreBreakdown;
 }

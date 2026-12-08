@@ -605,8 +605,12 @@ function extractChar0PaddedGrids(
   if (stripW <= 10 || stripH <= 6) return null;
 
   const grays = new Float32Array(stripW * stripH);
-  const hist = new Int32Array(256);
-  let histTotal = 0;
+  const isPurplePx = new Uint8Array(stripW * stripH);
+  const histNonPurple = new Int32Array(256);
+  const histAll = new Int32Array(256);
+  let nonPurpleTotal = 0;
+  let purpleCount = 0;
+  const totalStripPx = stripW * stripH;
   for (let y = 0; y < stripH; y++) {
     const rowOff = (ty1 + y) * cw;
     const dstOff = y * stripW;
@@ -615,17 +619,24 @@ function extractChar0PaddedGrids(
       const r = cardData[idx];
       const g = cardData[idx + 1];
       const b = cardData[idx + 2];
-      // Why exclude purple badge pixels from histogram: 紫バッジが暗い側ビンを水増しして bgGray を歪めるのを防ぐ
-      if (b > 110 && b > g + 15 && r > g + 10) {
-        grays[dstOff + x] = -1;
-        continue;
-      }
       const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      const binIdx = Math.max(0, Math.min(255, Math.round(gray)));
       grays[dstOff + x] = gray;
-      hist[Math.max(0, Math.min(255, Math.round(gray)))]++;
-      histTotal++;
+      histAll[binIdx]++;
+      if (b > 110 && b > g + 15 && r > g + 10) {
+        isPurplePx[dstOff + x] = 1;
+        purpleCount++;
+      } else {
+        histNonPurple[binIdx]++;
+        nonPurpleTotal++;
+      }
     }
   }
+  // Why 0.45 threshold: 進化/試験ボーナス等の紫バッジはタイトル帯の一部(<35%)のみを占める一方、
+  // 紫デバフカードは背景全体が薄紫(>45%)のため紫ピクセル除外を行うと背景ヒストグラムが崩壊する。
+  const isPurpleBgStrip = purpleCount > totalStripPx * 0.45;
+  const hist = isPurpleBgStrip ? histAll : histNonPurple;
+  const histTotal = isPurpleBgStrip ? totalStripPx : nonPurpleTotal;
   if (histTotal === 0) return null;
 
   let bgGray = 238;
@@ -646,7 +657,7 @@ function extractChar0PaddedGrids(
     const rowOff = y * stripW;
     for (let x = 0; x < stripW; x++) {
       const gVal = grays[rowOff + x];
-      const v = gVal < 0 ? 0 : Math.max(0, bgGray - gVal);
+      const v = !isPurpleBgStrip && isPurplePx[rowOff + x] ? 0 : Math.max(0, bgGray - gVal);
       ink[rowOff + x] = v;
       if (v > colMax[x]) colMax[x] = v;
       if (v > peakInk) peakInk = v;
@@ -796,9 +807,12 @@ export class ImageRecognizer {
     tail16: Uint16Array;
     need_pt: number;
     rarity: number;
+    isBadSuffix: boolean;
     validCosts: Set<number>;
     char0Zncc?: Char0ZnccTemplate;
   }[] = [];
+  private tmpHistNonPurple = new Int32Array(256);
+  private tmpHistAll = new Int32Array(256);
   private firstCharFamilyMap: Map<string, (typeof this.skillTable)[0][]> = new Map();
   private racecourseFamilyMap: Map<string, (typeof this.skillTable)[0][]> = new Map();
   private cardTable: {
@@ -836,11 +850,9 @@ export class ImageRecognizer {
 
     const char0ZnccCache = new Map<string, Char0ZnccTemplate>();
     for (const s of templates.skills) {
-      // 獲得不可・無効スキルの除外 (ハルシネーション防止)
+      // 獲得不可・無効スキルの除外 (ハルシネーション防止; 解除可能な紫スキル × は need_pt > 0 のため含める)
       if (s.rarity === 6) continue;
       if ((s.need_pt === 0 || !s.need_pt) && (s.rarity ?? 0) <= 2) continue;
-      // 紫スキル（バッドスキル）はスキル獲得画面の未選択カード枠に出現しないため除外
-      if (s.name.endsWith('×')) continue;
 
       if (!s.head_64b || !s.tail_64b) {
         throw new Error(`Skill template ${s.id} (${s.name}) is missing head_64b or tail_64b`);
@@ -873,6 +885,7 @@ export class ImageRecognizer {
         tail16: toUint16View(tailBytes),
         need_pt: s.need_pt || 0,
         rarity: s.rarity ?? 0,
+        isBadSuffix: s.name.endsWith('×'),
         validCosts,
         char0Zncc,
       });
@@ -1516,11 +1529,12 @@ export class ImageRecognizer {
       if (valid.length === 0) return null;
 
       const minX = Math.min(...valid.map((c) => c.left));
+      // Why no +1: connectedComponentsWithStats returns width = maxX - minX + 1, so c.left + c.width is already exclusive.
       const maxX = Math.max(...valid.map((c) => c.left + c.width));
       const minY = Math.min(...valid.map((c) => c.top));
       const maxY = Math.max(...valid.map((c) => c.top + c.height));
-      const cropW = maxX - minX + 1;
-      const cropH = maxY - minY + 1;
+      const cropW = maxX - minX;
+      const cropH = maxY - minY;
       if (cropW <= 10 || cropH <= 4) return null;
 
       const crop = new Uint8Array(cropW * cropH);
@@ -1698,13 +1712,15 @@ export class ImageRecognizer {
       if (w > h) {
         y0 = Math.floor(effH * 0.83) + titlebarOffsetY;
         y1 = Math.floor(effH * 0.865) + titlebarOffsetY;
+        // Why 0.225..0.270: 左端0.220〜0.223付近のラベル文字を拾わないようx0=0.225を維持しつつ、5桁(10000+ Pt)の右方向余白を拡張
         x0 = Math.floor(w * 0.225);
-        x1 = Math.floor(w * 0.265);
+        x1 = Math.floor(w * 0.270);
       } else {
         y0 = Math.floor(effH * 0.835) + titlebarOffsetY;
         y1 = Math.floor(effH * 0.865) + titlebarOffsetY;
+        // Why 0.295..0.415: 左端0.286〜0.294付近のラベル文字を拾わないようx0=0.295を維持しつつ、5桁表示時の右余白を拡張
         x0 = Math.floor(w * 0.295);
-        x1 = Math.floor(w * 0.405);
+        x1 = Math.floor(w * 0.415);
       }
       th = 140;
     } else {
@@ -1762,19 +1778,26 @@ export class ImageRecognizer {
     // 低解像度 (252x448 roiH=13, 943x530 roiH=19) のみ h=6..7, area=9 の数字を通す
     const minSpArea = Math.min(10, Math.max(5, Math.round(roiH * 0.40)));
     const minSpHeight = Math.min(8, Math.max(5, Math.round(roiH * 0.35)));
-    const validCcs = ccs.filter(
-      (c) =>
-        c.area >= minSpArea &&
-        c.height >= minSpHeight &&
-        // Why not hardcoded 25px: portrait 1080x1920 digits like '8' and '4' reach 26px width (~0.76 * height)
-        c.width <= Math.max(25, c.height) &&
-        c.top >= 2 &&
-        c.top + c.height < roiH - 1 &&
-        c.left > 0
-    );
+    const isDigitSized = (c: (typeof ccs)[number]) =>
+      c.area >= minSpArea &&
+      c.height >= minSpHeight &&
+      // Why not hardcoded 25px: portrait 1080x1920 digits like '8' and '4' reach 26px width (~0.76 * height)
+      c.width <= Math.max(25, c.height) &&
+      c.top >= 2 &&
+      c.top + c.height < roiH - 1;
+
+    // Why reject boundary-touching digit components instead of filtering them out:
+    // 5桁表示等で先頭桁/末尾桁が ROI 端を跨いだ際、片側だけ除外すると 12345 -> 2345 のように1桁欠落し valid=true となる誤認を防ぐ。
+    if (ccs.some((c) => isDigitSized(c) && (c.left === 0 || c.left + c.width >= roiW))) {
+      this.lastSpCache = { screenType, roiW, roiH, hash, bin: binInv, value: 0, valid: false };
+      return { value: 0, valid: false };
+    }
+
+    const validCcs = ccs.filter((c) => isDigitSized(c) && c.left > 0);
 
     validCcs.sort((a, b) => a.left - b.left);
-    if (validCcs.length === 0 || validCcs.length > 4) {
+    // Why <= 5: 現行シナリオでは所持スキルPtが5桁(10,000+ Pt)に到達するため5桁まで許容する
+    if (validCcs.length === 0 || validCcs.length > 5) {
       this.lastSpCache = { screenType, roiW, roiH, hash, bin: binInv, value: 0, valid: false };
       return { value: 0, valid: false };
     }
@@ -1795,7 +1818,7 @@ export class ImageRecognizer {
       (validCcs.length > 1 && valStr.startsWith('0')) ||
       Number.isNaN(val) ||
       val < 0 ||
-      val > 9999
+      val > 99999
     ) {
       this.lastSpCache = { screenType, roiW, roiH, hash, bin: binInv, value: 0, valid: false };
       return { value: 0, valid: false };
@@ -1969,6 +1992,7 @@ export class ImageRecognizer {
     let bgCount = 0;
     let coolCount = 0;
     let warmCount = 0;
+    let purpleCount = 0;
     let lumaSum = 0;
 
     for (let y = y0; y < y1; y += step) {
@@ -1984,7 +2008,11 @@ export class ImageRecognizer {
 
         bgCount++;
         lumaSum += 0.299 * r + 0.587 * g + 0.114 * b;
-        if (b > r + 10 || (g > r + 10 && b > r + 4)) {
+        if (b > 110 && b > g + 15 && r > g + 10) {
+          // Why separate purple from coolCount: 選択中の紫デバフカードは減光で輝度<192かつ b>r+10 になりうるため、
+          // 緑が最低チャネルの紫背景をシアン/青系の虹色固有カードと誤認しないよう除外する。
+          purpleCount++;
+        } else if (b > r + 10 || (g > r + 10 && b > r + 4)) {
           coolCount++;
         } else if (r > b + 15 && g >= b) {
           warmCount++;
@@ -1992,7 +2020,7 @@ export class ImageRecognizer {
       }
     }
 
-    if (bgCount < 20) return false;
+    if (bgCount < 20 || purpleCount > bgCount * 0.45) return false;
     const avgBgLuma = lumaSum / bgCount;
     const coolRatio = coolCount / bgCount;
 
@@ -2079,8 +2107,8 @@ export class ImageRecognizer {
         const r = cardData[idx];
         const g = cardData[idx + 1];
         const b = cardData[idx + 2];
-        // ウマ娘の選択中ピンクボタン判定 (RGB ~(235, 75, 130))
-        if (r > 195 && b > 100 && g < 130 && r - g > 65) {
+        // ウマ娘の選択中ピンクボタン判定 (RGB ~(235, 75, 130); r > b で紫カード背景 b > r を除外)
+        if (r > 195 && b > 100 && g < 130 && r - g > 65 && r > b + 20) {
           pinkCount++;
         }
         const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
@@ -2144,7 +2172,30 @@ export class ImageRecognizer {
           }
         }
         if (bgTotal > 0 && purpleBgCount / bgTotal > 0.5) {
-          return { needSp: 0, state: 'acquired', valid: true, isPinkAcquired: true };
+          // Why check center card body: 獲得済の継承固有カードは右下枠のみ紫灰色(centerPurpleRatio<=0.01)だが、
+          // 選択中の紫デバフカードは中央地色全体が減光紫(centerPurpleRatio>0.5)のため acquired 誤判定を防ぐ。
+          let centerPurpleCount = 0;
+          let centerTotal = 0;
+          const cx0 = Math.floor(cw * 0.25);
+          const cx1 = Math.floor(cw * 0.60);
+          const cy0 = Math.floor(ch * 0.25);
+          const cy1 = Math.floor(ch * 0.75);
+          for (let y = cy0; y < cy1; y += 2) {
+            const rowOffset = y * cw;
+            for (let x = cx0; x < cx1; x += 2) {
+              const idx = (rowOffset + x) * 4;
+              const r = cardData[idx];
+              const g = cardData[idx + 1];
+              const b = cardData[idx + 2];
+              if (b > 110 && b > g + 15 && r > g + 10) {
+                centerPurpleCount++;
+              }
+              centerTotal++;
+            }
+          }
+          if (centerTotal === 0 || centerPurpleCount / centerTotal <= 0.5) {
+            return { needSp: 0, state: 'acquired', valid: true, isPinkAcquired: true };
+          }
         }
 
         let grayMinusCount = 0;
@@ -2323,7 +2374,8 @@ export class ImageRecognizer {
     isRainbowCard: boolean = cardState === 'acquired'
   ): { skillId: number; name: string; rarity: number; dist: number } {
     let bgGray = 238;
-    if (isUnselected) {
+    let isPurpleBgStrip = false;
+    if (isUnselected || cardState === 'selected') {
       const ty1 = isCompact ? Math.floor(ch * 0.15) : Math.floor(ch * 0.095);
       const ty2 = isCompact ? Math.floor(ch * 0.42) : Math.floor(ch * 0.23);
       const tx1 = Math.floor(cw * 0.165);
@@ -2334,11 +2386,17 @@ export class ImageRecognizer {
         return { skillId: 0, name: 'Unknown', rarity: 0, dist: 9999 };
       }
 
-      // Why contrast-relative thresholding via 256-bin histogram (excluding purple badges):
+      // Why contrast-relative thresholding via 256-bin histogram (excluding localized purple badges,
+      // while preserving purple background on debuff cards when >45% of the strip is purple):
       // 固定閾値 (140/160) は解像度スケール・色空間デコード差・輝度低下時に細線欠けや太字滲みを招くため、
       // 文字ストリップの背景輝度(90%tile)を基準に相対二値化閾値を決定する。
-      const hist = new Int32Array(256);
-      let sampleCount = 0;
+      const histNonPurple = this.tmpHistNonPurple;
+      const histAll = this.tmpHistAll;
+      histNonPurple.fill(0);
+      histAll.fill(0);
+      let nonPurpleCount = 0;
+      let purpleCount = 0;
+      let totalSampleCount = 0;
       for (let y = 0; y < stripH; y += 2) {
         const rowOffset = (ty1 + y) * cw;
         for (let x = 0; x < stripW; x += 2) {
@@ -2346,17 +2404,25 @@ export class ImageRecognizer {
           const r = cardData[idx];
           const g = cardData[idx + 1];
           const b = cardData[idx + 2];
-          if (b > 110 && b > g + 15 && r > g + 10) continue;
           const gray = Math.max(0, Math.min(255, Math.round(0.299 * r + 0.587 * g + 0.114 * b)));
-          hist[gray]++;
-          sampleCount++;
+          histAll[gray]++;
+          totalSampleCount++;
+          if (b > 110 && b > g + 15 && r > g + 10) {
+            purpleCount++;
+          } else {
+            histNonPurple[gray]++;
+            nonPurpleCount++;
+          }
         }
       }
+      isPurpleBgStrip = totalSampleCount > 0 && purpleCount > totalSampleCount * 0.45;
+      const activeHist = isPurpleBgStrip ? histAll : histNonPurple;
+      const sampleCount = isPurpleBgStrip ? totalSampleCount : nonPurpleCount;
       if (sampleCount > 0) {
         const target = Math.floor(sampleCount * 0.9);
         let acc = 0;
         for (let v = 0; v < 256; v++) {
-          acc += hist[v];
+          acc += activeHist[v];
           if (acc > target) {
             bgGray = v;
             break;
@@ -2366,12 +2432,16 @@ export class ImageRecognizer {
     }
 
     const primaryThresh = isUnselected
-      ? cw < 450
-        ? Math.min(185, bgGray - 78)
-        : isGoldCard
-          ? 155
-          : Math.min(175, bgGray - 96)
-      : 115;
+      ? isPurpleBgStrip
+        ? Math.min(130, Math.max(116, bgGray - 80))
+        : cw < 450
+          ? Math.min(185, bgGray - 78)
+          : isGoldCard
+            ? 155
+            : Math.min(175, bgGray - 96)
+      : isPurpleBgStrip && cardState === 'selected'
+        ? Math.min(100, Math.max(78, Math.round(bgGray * 0.62)))
+        : 115;
     const primary = this.matchCardSkillNameWithThresh(
       cardData,
       cw,
@@ -2382,13 +2452,19 @@ export class ImageRecognizer {
       isGoldCard,
       cardState,
       isRainbowCard,
-      primaryThresh
+      primaryThresh,
+      isPurpleBgStrip
     );
     // Why not retrying XOR/ZNCC-rejected frames: 曖昧文字やマージン不足のフレームで閾値を緩めて別文字へ化けるのを防ぐため、
     // maxDist 超過・パッチ抽出失敗 (canFallbackRetry=true) のみコントラスト相対リトライを行う。
-    if (primary.canFallbackRetry && isUnselected && !isGoldCard) {
-      const altThresh =
-        cw < 450 ? Math.min(175, bgGray - 96) : Math.min(185, bgGray - 81);
+    if (primary.canFallbackRetry && ((isUnselected && !isGoldCard) || (isPurpleBgStrip && cardState === 'selected'))) {
+      const altThresh = isPurpleBgStrip
+        ? isUnselected
+          ? Math.min(110, Math.max(104, bgGray - 96))
+          : Math.min(82, Math.max(64, Math.round(bgGray * 0.52)))
+        : cw < 450
+          ? Math.min(175, bgGray - 96)
+          : Math.min(185, bgGray - 81);
       if (altThresh !== primaryThresh) {
         const retry = this.matchCardSkillNameWithThresh(
           cardData,
@@ -2400,7 +2476,8 @@ export class ImageRecognizer {
           isGoldCard,
           cardState,
           isRainbowCard,
-          altThresh
+          altThresh,
+          isPurpleBgStrip
         );
         return {
           skillId: retry.skillId,
@@ -2428,7 +2505,8 @@ export class ImageRecognizer {
     isGoldCard: boolean,
     cardState: 'unselected' | 'selected' | 'acquired',
     isRainbowCard: boolean,
-    binThresh: number
+    binThresh: number,
+    skipPurpleFilter = false
   ): { skillId: number; name: string; rarity: number; dist: number; canFallbackRetry?: boolean } {
     let ty1: number;
     let ty2: number;
@@ -2454,8 +2532,8 @@ export class ImageRecognizer {
         const g = cardData[idx + 1];
         const b = cardData[idx + 2];
 
-        // 1. Purple badge filter: 試験ボーナス等の紫バッジピクセルを除外
-        if (b > 110 && b > g + 15 && r > g + 10) {
+        // 1. Purple badge filter: 試験ボーナス等の紫バッジピクセルを除外（紫カード地色時は除外しない）
+        if (!skipPurpleFilter && b > 110 && b > g + 15 && r > g + 10) {
           binClean[y * stripW + x] = 0;
           continue;
         }
@@ -2630,7 +2708,7 @@ export class ImageRecognizer {
 
     // 直近カード特徴量キャッシュ照合 (静止・低速スクロール時の再照合をスキップ)
     const fullHash = fnv1aHash(fullBytes);
-    const cacheKey = `${fullHash}_${needSp}_${isGoldCard ? 1 : 0}_${isCompact ? 1 : 0}_${isUnselected ? 1 : 0}_${cardState}_${isRainbowCard ? 1 : 0}_${cw < 450 ? 1 : 0}_${isDoubleCircle ? 1 : 0}_${Math.round(aspect * 100)}_${binThresh}`;
+    const cacheKey = `${fullHash}_${needSp}_${isGoldCard ? 1 : 0}_${isCompact ? 1 : 0}_${isUnselected ? 1 : 0}_${cardState}_${isRainbowCard ? 1 : 0}_${cw < 450 ? 1 : 0}_${isDoubleCircle ? 1 : 0}_${Math.round(aspect * 100)}_${binThresh}_${skipPurpleFilter ? 1 : 0}`;
     const cachedCard = this.cardNameCache.get(cacheKey);
     if (cachedCard && bytesEqual(cachedCard.fullBytes, fullBytes)) {
       return cachedCard.result;
@@ -2804,6 +2882,12 @@ export class ImageRecognizer {
           continue;
         }
       } else if (s.rarity >= 3 || s.validCosts.size === 0) {
+        continue;
+      }
+
+      // Why skip × skills on non-purple cards: × デバフスキルは紫カード背景上のみに出現するため、
+      // 白/金カードの ○/◎（例: 冬ウマ娘◎）と接頭辞競合して Unknown 化や誤棄却を起こさないよう除外する。
+      if (!skipPurpleFilter && s.isBadSuffix) {
         continue;
       }
 
@@ -3350,9 +3434,12 @@ export class ImageRecognizer {
         spResult.needSp = 0;
       }
 
-      // カード背景の平均輝度チェック (未選択スキルカードは白地 > 190)
+      // カード背景の平均輝度チェック (未選択スキルカードは白地 > 190、紫デバフカード地色は >= 150)
       if (spResult.state === 'unselected') {
         let centerGraySum = 0;
+        let centerRSum = 0;
+        let centerGSum = 0;
+        let centerBSum = 0;
         let centerPixCount = 0;
         const centerY0 = Math.floor(ch * 0.3);
         const centerY1 = Math.floor(ch * 0.7);
@@ -3366,11 +3453,18 @@ export class ImageRecognizer {
             const g = cardData[idx + 1];
             const b = cardData[idx + 2];
             centerGraySum += Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+            centerRSum += r;
+            centerGSum += g;
+            centerBSum += b;
             centerPixCount++;
           }
         }
         const avgCenterGray = centerPixCount > 0 ? centerGraySum / centerPixCount : 255;
-        if (avgCenterGray < 190) {
+        const avgCenterR = centerPixCount > 0 ? centerRSum / centerPixCount : 255;
+        const avgCenterG = centerPixCount > 0 ? centerGSum / centerPixCount : 255;
+        const avgCenterB = centerPixCount > 0 ? centerBSum / centerPixCount : 255;
+        const isPurpleBg = avgCenterB > avgCenterG + 15 && avgCenterR > avgCenterG + 10;
+        if (avgCenterGray < (isPurpleBg ? 150 : 190)) {
           continue;
         }
       }

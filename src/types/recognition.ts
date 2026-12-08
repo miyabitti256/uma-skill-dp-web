@@ -31,6 +31,8 @@ export interface DetectedSkillItem {
   isExcluded: boolean; // 除外
   canEvolve: boolean; // 進化条件達成
   hasEvoBadge?: boolean; // 画像認識で検出された進化条件達成/進化可能ラベル有無
+  manualStateOverride?: boolean; // UI手動変更された状態を後続フレームのOCR値で巻き戻さないための保護フラグ
+  manualCostOverride?: boolean; // UI手動修正されたSPコストを後続フレームのOCR値で巻き戻さないための保護フラグ
   lastSeenTimestamp: number;
   firstSeenOrder?: number; // 画面上で認識・確定された順序番号
 }

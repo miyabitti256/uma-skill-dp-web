@@ -96,12 +96,18 @@ export function ConditionPanel({
   const filteredCards = useMemo(() => {
     if (!cardSearchQuery.trim()) return cards;
     const q = cardSearchQuery.toLowerCase();
-    return cards.filter(
+    const matched = cards.filter(
       (c) =>
         c.charaName.toLowerCase().includes(q) ||
         (c.cardTitle && c.cardTitle.toLowerCase().includes(q))
     );
-  }, [cards, cardSearchQuery]);
+    // Why keep selectedCardId in options: 検索絞り込みで選択中カードが外れると <select> 表示だけが(未選択)に化けるため
+    if (selectedCardId && !matched.some((c) => c.cardId === selectedCardId)) {
+      const selected = cards.find((c) => c.cardId === selectedCardId);
+      if (selected) return [selected, ...matched];
+    }
+    return matched;
+  }, [cards, cardSearchQuery, selectedCardId]);
 
   const cycleRank = (field: keyof AptitudeState) => {
     const current = aptitudes[field];
@@ -163,7 +169,13 @@ export function ConditionPanel({
             min={0}
             max={99999}
             value={availableSp}
-            onChange={(e) => onSpChange(Number(e.target.value) || 0)}
+            onChange={(e) => {
+              const raw = Number(e.target.value);
+              const normalized = Number.isFinite(raw)
+                ? Math.max(0, Math.min(99999, Math.trunc(raw)))
+                : 0;
+              onSpChange(normalized);
+            }}
             className="w-24 uma-sp-box px-2 py-1 text-lg font-black text-[#d96200] focus:outline-none focus:border-[#76c30f] font-mono tabular-nums"
           />
           <span className="text-xs font-bold text-[#7f6958]">Pt</span>

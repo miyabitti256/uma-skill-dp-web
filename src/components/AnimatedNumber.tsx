@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface AnimatedNumberProps {
   value: number;
@@ -20,6 +20,8 @@ export function AnimatedNumber({
 }: AnimatedNumberProps) {
   const spanRef = useRef<HTMLSpanElement | null>(null);
   const displayedRef = useRef<number>(value);
+  // Why freeze initial JSX text in state: value変化時のReact再レンダーで最終値が一瞬描画されrAFで戻る1フレームちらつきを防ぐ
+  const [initialText] = useState(() => `${prefix}${value.toLocaleString()}${suffix}`);
 
   useEffect(() => {
     const el = spanRef.current;
@@ -67,9 +69,7 @@ export function AnimatedNumber({
 
   return (
     <span ref={spanRef} className={className}>
-      {prefix}
-      {value.toLocaleString()}
-      {suffix}
+      {initialText}
     </span>
   );
 }

@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { ImageRecognizer } from '../src/worker/imageRecognizer.ts';
 import { RecognitionAggregator } from '../src/worker/recognitionAggregator.ts';
-import { mergeRecognizedSkills } from '../src/worker/skillMerge.ts';
+import { mergeRecognizedSkills, toggleSkillExclude } from '../src/worker/skillMerge.ts';
+import { areAptitudesEqual, mergeAptitudesIfChanged } from '../src/worker/aptitudeMerge.ts';
 import { RecognitionWorkerPool, determineWorkerPoolSize } from '../src/worker/recognitionWorkerPool.ts';
 import { CaptureManager, checkCaptureResolution } from '../src/capture/captureManager.ts';
 import { TypeScriptSkillSolver } from '../src/solver/skillSolver.ts';
@@ -367,7 +368,7 @@ describe('Font-Free Irreversible-Feature Schema & Init', () => {
     const recognizer = new ImageRecognizer(templates);
     const stats = recognizer.getTableStats();
     const expectedSkills = masterData.skills.filter(
-      (s) => s.rarity !== 6 && !((!s.needSkillPoint || s.needSkillPoint === 0) && (s.rarity ?? 0) <= 2) && !s.name.endsWith('×')
+      (s) => s.rarity !== 6 && !((!s.needSkillPoint || s.needSkillPoint === 0) && (s.rarity ?? 0) <= 2)
     ).length;
     assert.equal(stats.skills, expectedSkills, `Must load all ${expectedSkills} acquirable skills`);
     assert.equal(stats.cards, masterData.cards.length, 'Must load all playable cards');
@@ -2746,5 +2747,1279 @@ describe('Awakening Lv7 (3rd Slot) & Skill-Count Evolution Condition DP (Issue #
     });
     assert.equal(resBadgeBypass.evolutionRecommendations.find((e) => e.slotType === 'chara_lv7')?.canEvolve, true);
     assert.equal(resBadgeBypass.maxGradeValue, 696 + 217);
+  });
+});
+
+// 20. シナリオ進化の複数分岐重複排除テスト (Issue #5)
+describe('Scenario Evolution Multi-Branch Deduplication (Issue #5)', () => {
+  test('emits each scenario evolution baseSkillId once and preserves 2nd slot when a base skill has 2 scenario branches', () => {
+    // What: Verifies generateEvolutionRecommendations matches evolvedSkillId and deduplicates baseSkillId
+    // so a multi-branch scenario evolution does not consume both scenario slots and drop the 2nd skill.
+    const mockMaster = new MasterStore({
+      skills: [
+        { id: 1001, name: '金スキルA', rarity: 2, groupId: 1001, groupRate: 2, gradeValue: 508, needSkillPoint: 180, distanceTypes: [], runningStyles: [] },
+        { id: 1002, name: '金スキルB', rarity: 2, groupId: 1002, groupRate: 2, gradeValue: 508, needSkillPoint: 180, distanceTypes: [], runningStyles: [] },
+        { id: 9001, name: '進化A分岐1', rarity: 6, groupId: 1001, groupRate: 2, gradeValue: 633, needSkillPoint: 0, distanceTypes: [1], runningStyles: [] },
+        { id: 9002, name: '進化A分岐2', rarity: 6, groupId: 1001, groupRate: 2, gradeValue: 633, needSkillPoint: 0, distanceTypes: [3], runningStyles: [] },
+        { id: 9003, name: '進化B', rarity: 6, groupId: 1002, groupRate: 2, gradeValue: 633, needSkillPoint: 0, distanceTypes: [], runningStyles: [] },
+      ],
+      charaEvolutions: [],
+      scenarios: [{ id: 99, name: 'テストシナリオ', skillUpgradeNum: 2 }],
+      scenarioEvolutions: [
+        { scenarioId: 99, baseSkillId: 1001, evolvedSkillId: 9001 },
+        { scenarioId: 99, baseSkillId: 1001, evolvedSkillId: 9002 },
+        { scenarioId: 99, baseSkillId: 1002, evolvedSkillId: 9003 },
+      ],
+      cards: [],
+    });
+    const solver = new TypeScriptSkillSolver(mockMaster);
+    const aptitudes = {
+      turf: 'A', dirt: 'G', short: 'G', mile: 'A', middle: 'A', long: 'A',
+      nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+    };
+    const makeItem = (id, name) => ({
+      id, name, recognizedCost: 180, baseCost: 180, gradeValue: 508, rarity: 2,
+      groupId: id, groupRate: 2, state: 'unselected', isLocked: false, isExcluded: false,
+      canEvolve: false, lastSeenTimestamp: 0,
+    });
+    const res = solver.solve([makeItem(1001, '金スキルA'), makeItem(1002, '金スキルB')], {
+      availableSp: 360,
+      aptitudes,
+      selectedScenarioId: 99,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    const scRecs = res.evolutionRecommendations.filter((e) => e.slotType === 'scenario');
+    assert.equal(scRecs.length, 2, 'Must emit both scenario evolution slots');
+    assert.deepEqual(scRecs.map((e) => e.baseSkillId), [1001, 1002], 'Must not duplicate baseSkillId 1001');
+    assert.deepEqual(scRecs.map((e) => e.evolvedSkill?.id), [9002, 9003], 'Must select higher-aptitude branch 9002 for 1001 and 9003 for 1002');
+  });
+});
+
+// 21. ★1〜2 初期固有スキルの重複カウント防止テスト (Issue #6)
+describe('Star 1-2 Innate Unique Non-Double-Counting (Issue #6)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  test('does not double-count ★2 innate unique (10141) with ★3+ card.uniqueSkillId (100141) toward evolution skill count', () => {
+    // What: Verifies El Condor Pasa (101401) carrying ★2 innate unique 10141 (groupId 1014 != 10014)
+    // plus 1 speed white skill counts only 2 speed skills (not 3) for Lv7 王手 (requires 速度>=3).
+    const makeSkill = (id, overrides = {}) => {
+      const m = masterStore.skillsById.get(id);
+      assert.ok(m);
+      return {
+        id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+        baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+        groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+        isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+        ...overrides,
+      };
+    };
+    const star2Unique = makeSkill(10141, { recognizedCost: 0, state: 'acquired' });
+    const outeAcq = makeSkill(202711, { recognizedCost: 0, state: 'acquired', hasEvoBadge: false });
+    const speed1 = makeSkill(200362, { recognizedCost: 100 }); // 直線巧者 (速度)
+
+    const res = solver.solve([star2Unique, outeAcq, speed1], {
+      availableSp: 100,
+      aptitudes: defaultAptitudes,
+      selectedCardId: 101401,
+      awakeningLevel: 7,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.equal(
+      res.evolutionRecommendations.find((e) => e.slotType === 'chara_lv7')?.canEvolve,
+      false,
+      '★2 innate unique 10141 + 1 speed skill must total 2 < 3 and must not trigger Lv7 evolution'
+    );
+  });
+});
+
+// 22. ロック合計 >= availableSp 時の 0 SP 候補・予算超過通知テスト (Issue #7)
+describe('Locked Budget Boundary & Over-Budget Signaling (Issue #7)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  const makeSkill = (id, overrides = {}) => {
+    const m = masterStore.skillsById.get(id);
+    assert.ok(m);
+    return {
+      id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+      baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+      groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+      isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+      ...overrides,
+    };
+  };
+
+  test('includes 0-SP unlocked candidate when locked skills consume exact availableSp (remainingBudget === 0)', () => {
+    // What: When locked skill spends 100% of availableSp (remainingBudget === 0), an unlocked 0-SP skill must still be selected.
+    const locked = makeSkill(200012, { recognizedCost: 90, isLocked: true }); // 右回り○ 129pt
+    const freeSkill = makeSkill(200022, { recognizedCost: 0 }); // 左回り○ 129pt (manual 0 SP)
+    const res = solver.solve([locked, freeSkill], {
+      availableSp: 90,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [200012],
+      excludedSkillIds: [],
+    });
+    assert.deepEqual(
+      res.recommendedSkills.map((r) => r.skill.id).sort((a, b) => a - b),
+      [200012, 200022],
+      '0-SP unlocked candidate must be picked even when remainingBudget === 0'
+    );
+    assert.equal(res.spentSp, 90);
+    assert.equal(res.remainingSp, 0);
+    assert.equal(res.isOverBudget, undefined);
+  });
+
+  test('flags isOverBudget and shortageSp when locked skills exceed availableSp', () => {
+    // What: When locked skills cost 180 SP against availableSp=100, result must expose isOverBudget=true and shortageSp=80.
+    const locked1 = makeSkill(200012, { recognizedCost: 90, isLocked: true });
+    const locked2 = makeSkill(200022, { recognizedCost: 90, isLocked: true });
+    const res = solver.solve([locked1, locked2], {
+      availableSp: 100,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [200012, 200022],
+      excludedSkillIds: [],
+    });
+    assert.equal(res.spentSp, 180);
+    assert.equal(res.remainingSp, 0);
+    assert.equal(res.isOverBudget, true);
+    assert.equal(res.shortageSp, 80);
+  });
+});
+
+// 23. 未選択○除外時の◎連動除外 & ◎単独入力時の技能試験ボーナス非二重計上テスト (Issue #3)
+describe('Double-Circle Prerequisite Exclusion & SkillTest Bonus Integrity (Issue #3)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  const makeSkill = (id, overrides = {}) => {
+    const m = masterStore.skillsById.get(id);
+    assert.ok(m);
+    return {
+      id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+      baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+      groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+      isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+      ...overrides,
+    };
+  };
+
+  test('excludes ◎ when unselected ○ in the same group is excluded', () => {
+    // What: Excluding unselected 右回り○ (200012) must prevent recommending 右回り◎ (200011) without ○ in both grade and skillTest modes.
+    const circle = makeSkill(200012, { recognizedCost: 90, isExcluded: true });
+    const double = makeSkill(200011, { recognizedCost: 110 });
+    for (const mode of ['grade', 'skillTest']) {
+      const res = solver.solve([circle, double], {
+        availableSp: 500,
+        aptitudes: defaultAptitudes,
+        lockedSkillIds: [],
+        excludedSkillIds: [200012],
+        mode,
+      });
+      assert.deepEqual(
+        res.recommendedSkills.map((r) => r.skill.id),
+        [],
+        `Must not recommend ◎ when unselected ○ is excluded (mode=${mode})`
+      );
+    }
+  });
+
+  test('does not double-count +400 normal bonus when ◎ is evaluated alone as an upgrade over assumed-owned ○', () => {
+    // What: When only ◎ (200011) is present without ○, skillTest delta bonus must be 0 (not +400).
+    const double = makeSkill(200011, { recognizedCost: 110 });
+    const res = solver.solve([double], {
+      availableSp: 500,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'skillTest',
+    });
+    assert.equal(res.recommendedSkills.length, 1);
+    assert.equal(res.recommendedSkills[0].effectiveGrade, 45);
+    assert.equal(res.recommendedSkills[0].bonusPoints, 0);
+    assert.equal(res.recommendedSkills[0].scoreGain, 45);
+  });
+});
+
+// 24. 評価点モード進化増分 scoreDelta & 技能試験ヘッダー総増加点テスト (Issue #11)
+describe('Evolution Delta & SkillTest Total Additional Score (Issue #11)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  const makeSkill = (id, overrides = {}) => {
+    const m = masterStore.skillsById.get(id);
+    assert.ok(m);
+    return {
+      id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+      baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+      groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+      isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+      ...overrides,
+    };
+  };
+
+  test('sets incremental scoreDelta on evolutionRecommendations in grade mode instead of leaving it undefined', () => {
+    // What: In grade mode, acquired 全身全霊 (200511, 508 -> 633) must expose scoreDelta === 125 (not undefined / raw 633).
+    const zenshinAcq = makeSkill(200511, { recognizedCost: 0, state: 'acquired' });
+    const res = solver.solve([zenshinAcq], {
+      availableSp: 0,
+      aptitudes: defaultAptitudes,
+      selectedCardId: 100101,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'grade',
+    });
+    const lv5 = res.evolutionRecommendations.find((e) => e.slotType === 'chara_lv5' && e.canEvolve);
+    assert.ok(lv5);
+    assert.equal(lv5.scoreDelta, 125, 'Grade mode evolution scoreDelta must equal incremental +125 pt');
+  });
+
+  test('includes acquired evolution grade+bonus delta in totalAdditionalScore in skillTest mode', () => {
+    // What: In skillTest mode with an acquired evolvable gold skill (no SP spent),
+    // totalAdditionalScore must include +125 (grade) + +300 (bonus) = +425 pt.
+    const zenshinAcq = makeSkill(200511, { recognizedCost: 0, state: 'acquired' });
+    const res = solver.solve([zenshinAcq], {
+      availableSp: 0,
+      aptitudes: defaultAptitudes,
+      selectedCardId: 100101,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'skillTest',
+    });
+    assert.equal(res.totalAdditionalScore, 425);
+  });
+});
+
+// 25. 解除可能な紫スキル（マイナススキル）の最適化対応テスト (Issue #2)
+describe('Removable Purple Debuff Optimization (Issue #2)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  const makeSkill = (id, overrides = {}) => {
+    const m = masterStore.skillsById.get(id);
+    assert.ok(m);
+    return {
+      id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+      baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+      groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+      isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+      ...overrides,
+    };
+  };
+
+  test('recommends removing an acquired removable purple skill (右回り× 50SP -> +129pt) with 0 skillTest bonus', () => {
+    // What: Acquired 右回り× (200013, gradeValue=-129, recognizedCost=50, baseCost=50) must be recommended
+    // for removal (+129pt recovery, 0 skillTest bonus), while unremovable 202141 (baseCost=0) is never recommended.
+    const removable = makeSkill(200013, { state: 'acquired', recognizedCost: 50 });
+    const unremovable = makeSkill(202141, { state: 'acquired', recognizedCost: 50 });
+    const resGrade = solver.solve([removable, unremovable], {
+      availableSp: 50,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'grade',
+    });
+    assert.deepEqual(resGrade.recommendedSkills.map((r) => r.skill.id), [200013]);
+    assert.equal(resGrade.recommendedSkills[0].effectiveGrade, 129);
+    assert.equal(resGrade.recommendedSkills[0].effectiveCost, 50);
+    assert.equal(resGrade.totalAdditionalGrade, 129);
+    assert.equal(resGrade.maxGradeValue, -174); // -129 - 174 + 129
+
+    const resTest = solver.solve([removable], {
+      availableSp: 50,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'skillTest',
+    });
+    assert.deepEqual(resTest.recommendedSkills.map((r) => r.skill.id), [200013]);
+    assert.equal(resTest.recommendedSkills[0].bonusPoints, 0);
+    assert.equal(resTest.skillBonusTotal, 0);
+  });
+
+  test('charges removal SP + white SP when upgrading from removable purple to same-group white skill', () => {
+    // What: With 右回り× (50SP, -129pt) acquired and 右回り○ (90SP, +129pt) candidate,
+    // SP=50 removes purple only (+129pt), while SP=140 removes purple and buys 右回り○ (+258pt total, 140SP).
+    const removable = makeSkill(200013, { state: 'acquired', recognizedCost: 50 });
+    const circle = makeSkill(200012, { state: 'unselected', recognizedCost: 90 });
+
+    const res50 = solver.solve([removable, circle], {
+      availableSp: 50,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.deepEqual(res50.recommendedSkills.map((r) => r.skill.id), [200013]);
+    assert.equal(res50.maxGradeValue, 0);
+
+    const res140 = solver.solve([removable, circle], {
+      availableSp: 140,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.deepEqual(res140.recommendedSkills.map((r) => r.skill.id), [200012]);
+    assert.equal(res140.spentSp, 140);
+    assert.equal(res140.maxGradeValue, 129);
+  });
+});
+
+// 26. ○/◎ 連動時の離散ヒント割引・端数切り捨てSP逆算テスト (Issue #8)
+describe('Discrete Hint Discount Synthesis for ○/◎ (Issue #8)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('computes exact floor discounted ◎ cost for 35% and 45% hint tiers without +1 SP rounding drift', () => {
+    // What: 短距離直線○ (201022, base=100) -> 短距離直線◎ (201021, base=110) at 35% off (65 SP)
+    // must synthesize ◎ = floor(110 * 0.65) = 71 (not round 72), and at 45% off (55 SP) must yield 60 (not 61).
+    for (const [circleSp, expectedDoubleSp] of [
+      [65, 71],
+      [55, 60],
+    ]) {
+      const agg = new RecognitionAggregator(masterStore);
+      const res = agg.processOutput(
+        {
+          screenType: 'スキル獲得説明省略表示',
+          screenMode: 'compact',
+          skillPoint: 1000,
+          skillPointValid: true,
+          cards: [
+            {
+              skillId: 200962,
+              name: '短距離直線○',
+              needSp: circleSp,
+              state: 'unselected',
+              dist: 10,
+              box: { top: 0, bottom: 90, height: 90 },
+            },
+          ],
+        },
+        true
+      );
+      const dbl = res.detectedSkills.find((s) => s.id === 200961);
+      assert.equal(
+        dbl?.recognizedCost,
+        expectedDoubleSp,
+        `短距離直線○=${circleSp} must synthesize ◎=${expectedDoubleSp}`
+      );
+    }
+  });
+});
+
+// 27. hasEvoBadge 解除不能ラッチ解消 & 未検証進化条件フラグテスト (Issue #4)
+describe('Evolution Badge Unlatching & Unverified Condition Signaling (Issue #4)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('allows hasEvoBadge to revert from true to false on 2-frame consensus and through mergeRecognizedSkills', () => {
+    // What: Once an evolution badge disappears for 2 consecutive frames (e.g. after canceling temporary white picks),
+    // both RecognitionAggregator and mergeRecognizedSkills must clear hasEvoBadge/canEvolve back to false.
+    const agg = new RecognitionAggregator(masterStore);
+    const makeFrame = (canEvolve) => ({
+      screenType: 'スキル獲得通常表示',
+      screenMode: 'normal',
+      skillPoint: 1000,
+      skillPointValid: true,
+      cards: [
+        {
+          skillId: 202651,
+          name: '雲蒸竜変',
+          needSp: 180,
+          state: 'unselected',
+          dist: 10,
+          box: { top: 0, bottom: 110, height: 110 },
+          canEvolve,
+        },
+      ],
+    });
+
+    const f1 = agg.processOutput(makeFrame(true));
+    let uiSkills = mergeRecognizedSkills([], f1.detectedSkills);
+    assert.equal(uiSkills[0].hasEvoBadge, true);
+
+    // 1フレームだけの欠落はノイズ耐性で true を維持
+    const f2 = agg.processOutput(makeFrame(false));
+    uiSkills = mergeRecognizedSkills(uiSkills, f2.detectedSkills);
+    assert.equal(uiSkills[0].hasEvoBadge, true, 'Single-frame badge flicker must not immediately drop hasEvoBadge');
+
+    // 2フレーム連続でバッジ消灯なら false へ復帰
+    const f3 = agg.processOutput(makeFrame(false));
+    uiSkills = mergeRecognizedSkills(uiSkills, f3.detectedSkills);
+    assert.equal(uiSkills[0].hasEvoBadge, false, '2-frame absence must revert hasEvoBadge back to false');
+  });
+
+  test('sets hasUnverifiedEvoConditions when skill-count conditions are bypassed due to absent normal white skills', () => {
+    // What: When only gold skills are in input (no normal white skills scanned yet), solver flags hasUnverifiedEvoConditions=true.
+    const solver = new TypeScriptSkillSolver(masterStore);
+    const m = masterStore.skillsById.get(202651);
+    const unjo = {
+      id: m.id, name: m.name, recognizedCost: 180, baseCost: m.needSkillPoint,
+      gradeValue: m.gradeValue, rarity: m.rarity, groupId: m.groupId, groupRate: m.groupRate,
+      state: 'unselected', isLocked: false, isExcluded: false, canEvolve: false, hasEvoBadge: false,
+      lastSeenTimestamp: 0,
+    };
+    const res = solver.solve([unjo], {
+      availableSp: 180,
+      aptitudes: { turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A', nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A' },
+      selectedCardId: 104901,
+      awakeningLevel: 7,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.equal(res.hasUnverifiedEvoConditions, true);
+  });
+});
+
+// 28. recognizeCardId Off-by-one クロップ修正 & 紫スキル一貫処理テスト (Issue #15)
+describe('recognizeCardId Tight Crop & Consistent Purple Debuff Handling (Issue #15)', () => {
+  const templates = JSON.parse(fs.readFileSync(resolveDataFile('templates.json'), 'utf8'));
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('does not include extra 1px or next-row pixel when card name touches ROI right/bottom edge', () => {
+    // What: Verifies recognizeCardId matches a synthetic card feature whose dark ink touches the exact right edge (x = nameW - 1)
+    // and bottom edge (y = nameH - 1) with strict 0-bit drift (off-by-one previously shifted width by +1 and read next row).
+    const card0 = templates.cards[0];
+    const bytes = new Uint8Array(128);
+    for (let i = 0; i < 128; i++) bytes[i] = parseInt(card0.name_feature.slice(i * 2, i * 2 + 2), 16);
+
+    const w = 561;
+    const h = 997;
+    const data = new Uint8Array(w * h * 4).fill(255);
+    // Portrait name ROI: x in [250, 485), y in [135, 162) -> draw 64x16 exact template touching right (x=484) and bottom (y=161)
+    // and put a dark distractor pixel at x=250 (left edge of next row) that would leak into the right edge on off-by-one.
+    const startX = 485 - 64; // 421..484 (touches right edge!)
+    const startY = 162 - 16; // 146..161 (touches bottom edge!)
+    for (let py = 0; py < 16; py++) {
+      for (let px = 0; px < 64; px++) {
+        const bit = (bytes[py * 8 + (px >> 3)] >> (7 - (px & 7))) & 1;
+        if (bit) {
+          const idx = ((startY + py) * w + (startX + px)) * 4;
+          data[idx] = 20; data[idx + 1] = 20; data[idx + 2] = 20;
+        }
+      }
+    }
+    const rec = new ImageRecognizer({ ...templates, cards: [card0] });
+    // Also verify no out-of-bounds crop dimension via source behavior: exact 64x16 placed at right/bottom edge must match card0
+    const detected = rec.recognizeCardId({ data, width: w, height: h }, 0, 0, 0);
+    assert.equal(detected, card0.card_id, 'Card touching right/bottom ROI boundary must still match accurately');
+  });
+
+  test('normalizes recognized purple debuff skills (gradeValue < 0) to acquired removable state in RecognitionAggregator', () => {
+    // What: Purple debuff skills such as ゲート難 (200433, gradeValue=-174, needSkillPoint=70) seen with SP cost
+    // are normalized to state=acquired with recognizedCost preserved so the solver optimizes their removal consistently.
+    const agg = new RecognitionAggregator(masterStore);
+    const res = agg.processOutput(
+      {
+        screenType: 'スキル獲得説明省略表示',
+        screenMode: 'compact',
+        skillPoint: 500,
+        skillPointValid: true,
+        cards: [
+          {
+            skillId: 200433,
+            name: 'ゲート難',
+            needSp: 70,
+            state: 'unselected',
+            dist: 20,
+            box: { top: 0, bottom: 90, height: 90 },
+          },
+        ],
+      },
+      true
+    );
+    const gate = res.detectedSkills.find((s) => s.id === 200433);
+    assert.ok(gate);
+    assert.equal(gate.state, 'acquired');
+    assert.equal(gate.recognizedCost, 70);
+  });
+});
+
+// 29. 所持スキルPt OCR 5桁（10,000+ Pt）対応テスト (Issue #9)
+describe('5-Digit Skill Point OCR Support (Issue #9)', () => {
+  const templates = JSON.parse(fs.readFileSync(resolveDataFile('templates.json'), 'utf8'));
+
+  test('recognizes 5-digit skill points (12345) on both skill list and top screens', () => {
+    // What: Verifies recognizeSkillPt accepts 5 digits up to 99999 instead of rejecting >4 digits / >9999.
+    const rec = new ImageRecognizer(templates);
+    const w = 1920;
+    const h = 1080;
+    const data = new Uint8Array(w * h * 4).fill(255);
+    // Landscape skill list SP ROI: y in [334, 378), x in [672, 806) -> draw '12345' centered inside ROI
+    const digits = ['1', '2', '3', '4', '5'];
+    const startX = 690;
+    const startY = 344;
+    for (let idx = 0; idx < digits.length; idx++) {
+      const mask = templates.digits[digits[idx]].norm_16x20.mask;
+      const dx0 = startX + idx * 20;
+      for (let py = 0; py < 20; py++) {
+        for (let px = 0; px < 16; px++) {
+          if (mask[py * 16 + px] > 0.5) {
+            const off = ((startY + py) * w + (dx0 + px)) * 4;
+            data[off] = 40; data[off + 1] = 30; data[off + 2] = 20;
+          }
+        }
+      }
+    }
+    const sp = rec.recognizeSkillPt({ data, width: w, height: h }, 'スキル獲得説明省略表示');
+    assert.equal(sp, 12345, 'Must recognize 5-digit skill point 12345');
+  });
+
+  test('rejects boundary-touching 5-digit SP when a digit touches ROI left or right edge instead of truncating', () => {
+    // What: Draws a digit touching ROI x=0 (left edge) and another case touching x=roiW (right edge)
+    // and verifies recognize() reports skillPointValid=false rather than dropping the boundary digit (12345 -> 2345).
+    const rec = new ImageRecognizer(templates);
+    // Build minimal landscape compact skill-list frame with green toggle anchor so recognize() runs recognizeSkillPtWithValidity
+    const fw = 1920;
+    const fh = 1080;
+    const drawCase = (startX) => {
+      const fdata = new Uint8Array(fw * fh * 4).fill(245);
+      // Compact green toggle anchor in detectScreenType (1080p): x in [175..295], y in [815..858]
+      for (let y = 820; y < 850; y++) {
+        for (let x = 185; x < 280; x++) {
+          const off = (y * fw + x) * 4;
+          fdata[off] = 90; fdata[off + 1] = 200; fdata[off + 2] = 40;
+        }
+      }
+      // Draw '12345' in SP ROI x=[672, 806), y=[334, 378)
+      const digits = ['1', '2', '3', '4', '5'];
+      const startY = 344;
+      for (let idx = 0; idx < digits.length; idx++) {
+        const mask = templates.digits[digits[idx]].norm_16x20.mask;
+        const dx0 = startX + idx * 18;
+        for (let py = 0; py < 20; py++) {
+          for (let px = 0; px < 16; px++) {
+            if (mask[py * 16 + px] > 0.5) {
+              const pxAbs = dx0 + px;
+              if (pxAbs >= 0 && pxAbs < fw) {
+                const off = ((startY + py) * fw + pxAbs) * 4;
+                fdata[off] = 40; fdata[off + 1] = 30; fdata[off + 2] = 20;
+              }
+            }
+          }
+        }
+      }
+      return rec.recognize({ data: fdata, width: fw, height: fh });
+    };
+
+    // startX = 670 crosses ROI x0=672 (touches c.left === 0) and startX = 720 crosses ROI x1=806 (touches roiW)
+    const leftCross = drawCase(670);
+    assert.equal(leftCross.screenMode, 'compact');
+    assert.equal(leftCross.skillPointValid, false, `Left boundary crossing must set skillPointValid=false (got valid=${leftCross.skillPointValid}, value=${leftCross.skillPoint})`);
+    const rightCross = drawCase(720);
+    assert.equal(rightCross.screenMode, 'compact');
+    assert.equal(rightCross.skillPointValid, false, `Right boundary crossing must set skillPointValid=false (got valid=${rightCross.skillPointValid}, value=${rightCross.skillPoint})`);
+  });
+});
+
+// 29b. 紫カード背景 vs 選択中ピンクボタン分離回帰テスト (Issues #2, #15)
+describe('Purple Card Background vs Pink Selected Button Separation (Issues #2, #15)', () => {
+  const templates = JSON.parse(fs.readFileSync(resolveDataFile('templates.json'), 'utf8'));
+
+  test('does not classify purple card right-edge background [211,124,255] with green [+] button as pink selected', () => {
+    // What: Verifies ocrCardNeedSp separates purple card right-edge background (b > r, [211,124,255]) from real pink selected buttons (r > b),
+    // returning state='unselected' and exact needSp instead of state='selected', needSp=0.
+    const rec = new ImageRecognizer(templates);
+    const cw = 553;
+    const ch = 90;
+    const cardData = new Uint8Array(cw * ch * 4);
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const off = (y * cw + x) * 4;
+        const isRight = x >= Math.floor(cw * 0.76);
+        cardData[off] = isRight ? 211 : 228;
+        cardData[off + 1] = isRight ? 124 : 158;
+        cardData[off + 2] = 255;
+        cardData[off + 3] = 255;
+      }
+    }
+    // Draw green [+] button cluster at x=[505..540], y=[26..62]
+    for (let y = 26; y < 62; y++) {
+      for (let x = 505; x < 540; x++) {
+        const off = (y * cw + x) * 4;
+        cardData[off] = 132;
+        cardData[off + 1] = 204;
+        cardData[off + 2] = 8;
+      }
+    }
+    // Draw '50' digits inside ROI x=[458..494], y=[35..55]
+    const digits = ['5', '0'];
+    for (let i = 0; i < digits.length; i++) {
+      const mask = templates.digits[digits[i]].norm_16x20.mask;
+      const dx0 = 458 + i * 18;
+      for (let py = 0; py < 20; py++) {
+        for (let px = 0; px < 16; px++) {
+          if (mask[py * 16 + px] > 0.5) {
+            const off = ((35 + py) * cw + (dx0 + px)) * 4;
+            cardData[off] = 121;
+            cardData[off + 1] = 64;
+            cardData[off + 2] = 22;
+          }
+        }
+      }
+    }
+
+    const spRes = rec.ocrCardNeedSp(cardData, cw, ch, true);
+    assert.equal(spRes.valid, true, 'Purple card with green [+] and SP 50 must be valid');
+    assert.equal(spRes.state, 'unselected', `Purple card must be unselected, not ${spRes.state}`);
+    assert.equal(spRes.needSp, 50, `Purple card needSp must be 50, got ${spRes.needSp}`);
+  });
+
+  test('classifies dimmed selected purple debuff card (pink [-] without green [+]) as selected rather than acquired', () => {
+    // What: Verifies ocrCardNeedSp does not misclassify a dimmed (~0.67x) selected purple card with pink [-] and no green [+]
+    // as acquired (isPinkAcquired) via bottom-right purpleBgCount, and recognizeCardSkillName keeps × skills enabled for dimmed purple selected cards.
+    const rec = new ImageRecognizer(templates);
+    const cw = 553;
+    const ch = 90;
+    const cardData = new Uint8Array(cw * ch * 4);
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const off = (y * cw + x) * 4;
+        const isRight = x >= Math.floor(cw * 0.76);
+        // 0.67x dimmed purple card background: [153, 107, 171] center, [141, 83, 171] right edge
+        cardData[off] = isRight ? 141 : 153;
+        cardData[off + 1] = isRight ? 83 : 107;
+        cardData[off + 2] = 171;
+        cardData[off + 3] = 255;
+      }
+    }
+    // Pink [-] button in x=[460..505], y=[26..62] (no green [+] cluster)
+    for (let y = 26; y < 62; y++) {
+      for (let x = 460; x < 505; x++) {
+        const off = (y * cw + x) * 4;
+        cardData[off] = 251;
+        cardData[off + 1] = 92;
+        cardData[off + 2] = 145;
+      }
+    }
+
+    const spRes = rec.ocrCardNeedSp(cardData, cw, ch, true);
+    assert.equal(spRes.valid, true, 'Dimmed selected purple card with pink [-] must be valid');
+    assert.equal(spRes.state, 'selected', `Dimmed selected purple card must be selected, not ${spRes.state}`);
+    assert.equal(spRes.isPinkAcquired, undefined, 'Selected purple card must not set isPinkAcquired=true');
+
+    // Also render 右回り× (200013) title strip onto dimmed purple card and verify recognizeCardSkillName recognizes it when state='selected'
+    const skill = templates.skills.find((s) => s.id === 200013);
+    assert.ok(skill, '右回り× template must exist');
+    const bytes = new Uint8Array(128);
+    for (let i = 0; i < 128; i++) bytes[i] = parseInt(skill.feature_128b.slice(i * 2, i * 2 + 2), 16);
+    const tx0 = Math.floor(cw * 0.168);
+    const ty0 = Math.floor(ch * 0.16);
+    const boxH = 20;
+    const boxW = Math.round(skill.aspect_ratio * boxH);
+    for (let py = 0; py < boxH; py++) {
+      const sr = Math.min(15, Math.floor((py * 16) / boxH));
+      for (let px = 0; px < boxW; px++) {
+        const sc = Math.min(63, Math.floor((px * 64) / boxW));
+        const isInk = (bytes[sr * 8 + (sc >> 3)] & (0x80 >> (sc & 7))) !== 0;
+        if (isInk) {
+          const off = ((ty0 + py) * cw + (tx0 + px)) * 4;
+          cardData[off] = 81;
+          cardData[off + 1] = 43;
+          cardData[off + 2] = 15;
+        }
+      }
+    }
+    const nm = rec.recognizeCardSkillName(cardData, cw, ch, true, 0, false, false, 'selected', false);
+    assert.equal(nm.skillId, 200013, `Selected dimmed purple 右回り× must match 200013, got ${nm.skillId} (${nm.name})`);
+  });
+});
+
+// 30. 手動編集（状態・SPコスト）の後続フレームによるロールバック防止テスト (Issue #10)
+describe('Manual Skill Edit Preservation Across Live/Video Frames (Issue #10)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('preserves manual state and cost overrides when subsequent frames arrive with unrelated skills', () => {
+    // What: After the user manually edits a skill state or cost (with manualStateOverride/manualCostOverride),
+    // subsequent merged frames from RecognitionAggregator must not roll those fields back.
+    const agg = new RecognitionAggregator(masterStore);
+    const f1 = agg.processOutput(
+      {
+        screenType: 'スキル獲得説明省略表示',
+        screenMode: 'compact',
+        skillPoint: 1000,
+        skillPointValid: true,
+        cards: [
+          { skillId: 200332, name: 'コーナー巧者○', needSp: 180, state: 'unselected', dist: 20, box: { top: 0, bottom: 90, height: 90 } },
+        ],
+      },
+      true
+    );
+    let uiSkills = mergeRecognizedSkills([], f1.detectedSkills);
+    uiSkills = uiSkills.map((s) =>
+      s.id === 200332
+        ? { ...s, state: 'acquired', recognizedCost: 144, manualStateOverride: true, manualCostOverride: true }
+        : s
+    );
+
+    const f2 = agg.processOutput(
+      {
+        screenType: 'スキル獲得説明省略表示',
+        screenMode: 'compact',
+        skillPoint: 1000,
+        skillPointValid: true,
+        cards: [
+          { skillId: 200342, name: 'コーナー加速○', needSp: 180, state: 'unselected', dist: 20, box: { top: 100, bottom: 190, height: 90 } },
+        ],
+      },
+      true
+    );
+    uiSkills = mergeRecognizedSkills(uiSkills, f2.detectedSkills);
+    const edited = uiSkills.find((s) => s.id === 200332);
+    assert.equal(edited?.state, 'acquired', 'Manual state override must not roll back to unselected');
+    assert.equal(edited?.recognizedCost, 144, 'Manual cost override must not roll back to 180');
+  });
+});
+
+// 31. Worker 異常終了・onerror 時の nextExpectedSeq デッドロック解消テスト (Issue #12)
+describe('RecognitionWorkerPool Error Recovery & Non-Deadlocking Order Queue (Issue #12)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('recovers and drains subsequent frames when a worker triggers onerror during in-flight frame', () => {
+    // What: If worker 0 fails with onerror on seq=1, pool must synthesize a fallback completion for seq=1
+    // so seq=2 and seq=3 from worker 1 drain without deadlocking nextExpectedSeq.
+    const emitted = [];
+    const pool = new RecognitionWorkerPool({
+      masterStore,
+      poolSize: 2,
+      workerFactory: () => ({
+        onmessage: null,
+        onerror: null,
+        onmessageerror: null,
+        postMessage(msg) {
+          if (msg.type === 'init') {
+            this.onmessage?.({ data: { type: 'ready' } });
+          } else if (msg.type === 'frame') {
+            if (msg.seq === 1) {
+              this.onerror?.({ message: 'Simulated OffscreenCanvas failure' });
+              return;
+            }
+            this.onmessage?.({
+              data: {
+                type: 'rawResult',
+                seq: msg.seq,
+                output: { screenType: 'スキル獲得説明省略表示', screenMode: 'compact', skillPoint: 1500, skillPointValid: true, cards: [] },
+                latencyMs: 5,
+              },
+            });
+          }
+        },
+        terminate() {},
+      }),
+    });
+    pool.onmessage = (e) => emitted.push(e.data);
+    pool.postMessage({ type: 'init', masterDataUrl: '/data/skill_master.json' });
+    const fakeBitmap = () => ({ width: 100, height: 100, close() {} });
+    pool.postMessage({ type: 'frame', seq: 1, bitmap: fakeBitmap(), timestamp: 1 });
+    pool.postMessage({ type: 'frame', seq: 2, bitmap: fakeBitmap(), timestamp: 2 });
+    pool.postMessage({ type: 'frame', seq: 3, bitmap: fakeBitmap(), timestamp: 3 });
+
+    const results = emitted.filter((m) => m.type === 'recognitionResult');
+    assert.deepEqual(
+      results.map((r) => r.seq),
+      [1, 2, 3],
+      'Pool must drain seq=1 fallback plus subsequent seq=2 and seq=3 without deadlocking'
+    );
+    pool.terminate();
+  });
+});
+
+// 32. CaptureManager 二重エラー発火防止 & 読込失敗時クリーンアップテスト (Issue #13)
+describe('CaptureManager Error Handling & Resource Cleanup (Issue #13)', () => {
+  test('emits onError exactly once when startLiveCapture rejects an invalid window', async () => {
+    // What: Selecting a non-Umamusume window must invoke onError once (not twice) and settle in idle state.
+    const origNav = globalThis.navigator;
+    let errorCount = 0;
+    let trackStopped = false;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        mediaDevices: {
+          getDisplayMedia: async () => ({
+            getVideoTracks: () => [
+              { label: 'Discord', getSettings: () => ({ displaySurface: 'window' }), stop() { trackStopped = true; } },
+            ],
+            getTracks: () => [{ stop() { trackStopped = true; } }],
+          }),
+        },
+      },
+      configurable: true,
+    });
+
+    try {
+      const cm = new CaptureManager({
+        onFrameCaptured: () => {},
+        onSourceChanged: () => {},
+        onError: () => { errorCount++; },
+      });
+      await assert.rejects(() => cm.startLiveCapture(), /ウマ娘以外/);
+      assert.equal(errorCount, 1, 'onError must be invoked exactly once');
+      assert.equal(trackStopped, true, 'Rejected stream tracks must be stopped');
+      assert.equal(cm.getCurrentSource(), 'idle');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { value: origNav, configurable: true });
+    }
+  });
+
+  test('revokes blob URL, resets source to idle, and invokes onError when loadVideoFile fails', async () => {
+    // What: When video metadata loading fails, CaptureManager must revoke the blob URL, revert to idle, and call onError once.
+    const origDocument = globalThis.document;
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    let revokedUrl = null;
+    let errorCount = 0;
+
+    globalThis.document = {
+      createElement: () => {
+        const video = {
+          autoplay: false, muted: false, loop: false, playsInline: false,
+          src: '', srcObject: null,
+          pause: () => {},
+          removeAttribute: () => { video.src = ''; },
+          load: () => {},
+          set onerror(fn) { queueMicrotask(() => fn()); },
+        };
+        return video;
+      },
+    };
+    URL.createObjectURL = () => 'blob:mock-bad-video';
+    URL.revokeObjectURL = (u) => { revokedUrl = u; };
+
+    try {
+      const cm = new CaptureManager({
+        onFrameCaptured: () => {},
+        onSourceChanged: () => {},
+        onError: () => { errorCount++; },
+      });
+      await assert.rejects(() => cm.loadVideoFile({}), /Failed to load video file/);
+      assert.equal(revokedUrl, 'blob:mock-bad-video', 'Blob URL must be revoked on video load error');
+      assert.equal(cm.getCurrentSource(), 'idle', 'Source must revert to idle on video load error');
+      assert.equal(errorCount, 1, 'onError must be called once');
+    } finally {
+      globalThis.document = origDocument;
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
+  });
+});
+
+// 33. スキル一覧クリア時の Worker/UI 状態対称性テスト (Issue #14)
+describe('Skills-Only Reset Symmetry Between Worker and UI (Issue #14)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+
+  test('reset with scope=skills clears accumulated skills while preserving confirmed SP, aptitudes, cardId, and awakeningLevel', () => {
+    // What: Sending { type: 'reset', scope: 'skills' } to RecognitionWorkerPool clears detected skills
+    // without wiping confirmed trainee conditions in the aggregator, matching UI handleClearSkills.
+    const emitted = [];
+    const pool = new RecognitionWorkerPool({
+      masterStore,
+      poolSize: 1,
+      workerFactory: () => ({
+        onmessage: null,
+        postMessage(msg) {
+          if (msg.type === 'init') {
+            this.onmessage?.({ data: { type: 'ready' } });
+          } else if (msg.type === 'frame') {
+            const output =
+              msg.seq === 1
+                ? {
+                    screenType: 'ウマ娘詳細適性ポップアップ',
+                    screenMode: 'chara_detail',
+                    skillPoint: 0,
+                    skillPointValid: false,
+                    aptitudes: { '芝': 'A', 'ダート': 'G', '短距離': 'A', 'マイル': 'A', '中距離': 'A', '長距離': 'A', '逃げ': 'A', '先行': 'A', '差し': 'A', '追込': 'A' },
+                    detectedCardId: 100101,
+                    detectedAwakeningLevel: 5,
+                    cards: [],
+                  }
+                : msg.seq === 2
+                  ? {
+                      screenType: 'スキル獲得説明省略表示',
+                      screenMode: 'compact',
+                      skillPoint: 3200,
+                      skillPointValid: true,
+                      cards: [
+                        { skillId: 200332, name: 'コーナー巧者○', needSp: 180, state: 'unselected', dist: 10, box: { top: 0, bottom: 90, height: 90 } },
+                      ],
+                    }
+                  : {
+                      screenType: 'スキル獲得説明省略表示',
+                      screenMode: 'compact',
+                      skillPoint: 0,
+                      skillPointValid: false,
+                      cards: [],
+                    };
+            this.onmessage?.({ data: { type: 'rawResult', seq: msg.seq, output, latencyMs: 3 } });
+          }
+        },
+        terminate() {},
+      }),
+    });
+    pool.onmessage = (e) => emitted.push(e.data);
+    pool.postMessage({ type: 'init', masterDataUrl: '/data/skill_master.json' });
+    const fakeBitmap = () => ({ width: 100, height: 100, close() {} });
+    pool.postMessage({ type: 'frame', seq: 1, bitmap: fakeBitmap(), timestamp: 1, isStaticImage: true });
+    pool.postMessage({ type: 'frame', seq: 2, bitmap: fakeBitmap(), timestamp: 2, isStaticImage: true });
+    pool.postMessage({ type: 'reset', scope: 'skills' });
+    pool.postMessage({ type: 'frame', seq: 3, bitmap: fakeBitmap(), timestamp: 3, isStaticImage: true });
+
+    const last = emitted.filter((m) => m.type === 'recognitionResult').at(-1);
+    assert.ok(last);
+    assert.equal(last.detectedSkills.length, 0, 'Accumulated skills must be cleared');
+    assert.equal(last.detectedCardId, 100101, 'Confirmed cardId must be preserved on skills-only reset');
+    assert.equal(last.detectedAwakeningLevel, 5, 'Confirmed awakeningLevel must be preserved on skills-only reset');
+    assert.equal(last.detectedSkillPoint, 3200, 'Confirmed SP must be preserved on skills-only reset');
+    pool.terminate();
+  });
+});
+
+// 34. 紫スキル selected 状態モデル・◎エッジケース・誤進化警告防止・遅延rawResultガード回帰テスト (Issues #2, #3, #4, #12)
+describe('Purple Debuff Selected Semantics, ◎ Edge Cases, Evo Warning & Late RawResult Guard (Issues #2, #3, #4, #12)', () => {
+  const masterData = JSON.parse(fs.readFileSync(resolveDataFile('skill_master.json'), 'utf8'));
+  const masterStore = new MasterStore(masterData);
+  const solver = new TypeScriptSkillSolver(masterStore);
+  const defaultAptitudes = {
+    turf: 'A', dirt: 'G', short: 'A', mile: 'A', middle: 'A', long: 'A',
+    nige: 'A', senkou: 'A', sashi: 'A', oikomi: 'A',
+  };
+
+  const makeSkill = (id, overrides = {}) => {
+    const m = masterStore.skillsById.get(id);
+    assert.ok(m);
+    return {
+      id: m.id, name: m.name, recognizedCost: overrides.recognizedCost ?? m.needSkillPoint,
+      baseCost: m.needSkillPoint, gradeValue: m.gradeValue, rarity: m.rarity,
+      groupId: m.groupId, groupRate: m.groupRate, state: 'unselected',
+      isLocked: false, isExcluded: false, canEvolve: false, lastSeenTimestamp: 0,
+      ...overrides,
+    };
+  };
+
+  test('preserves card.state=selected for purple debuff skills in RecognitionAggregator (Issue #2)', () => {
+    // What: When in-game [+] is pressed on a purple debuff skill (state='selected'), RecognitionAggregator
+    // must keep state='selected' rather than forcing it back to 'acquired'.
+    const agg = new RecognitionAggregator(masterStore);
+    const res = agg.processOutput(
+      {
+        screenType: 'スキル獲得説明省略表示',
+        screenMode: 'compact',
+        skillPoint: 500,
+        skillPointValid: true,
+        cards: [
+          {
+            skillId: 200013,
+            name: '右回り×',
+            needSp: 50,
+            state: 'selected',
+            dist: 15,
+            box: { top: 0, bottom: 90, height: 90 },
+          },
+        ],
+      },
+      true
+    );
+    const purple = res.detectedSkills.find((s) => s.id === 200013);
+    assert.equal(purple?.state, 'selected');
+  });
+
+  test('treats selected purple debuff as already removed in solver without negative base grade or duplicate removal cost (Issue #2)', () => {
+    // What: A purple debuff with state='selected' must not subtract negative grade from currentGradeSum,
+    // must not be recommended for removal again, and must not add removal cost or negative baseGroupEff to same-group ○.
+    const selectedPurple = makeSkill(200013, { state: 'selected', recognizedCost: 50 }); // 右回り× (-129pt)
+    const resOnlyPurple = solver.solve([selectedPurple], {
+      availableSp: 200,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.deepEqual(resOnlyPurple.recommendedSkills, []);
+    assert.equal(resOnlyPurple.maxGradeValue, 0);
+
+    const circle = makeSkill(200012, { state: 'unselected', recognizedCost: 90 }); // 右回り○ (+129pt)
+    const resWithCircle = solver.solve([selectedPurple, circle], {
+      availableSp: 90,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.deepEqual(resWithCircle.recommendedSkills.map((r) => r.skill.id), [200012]);
+    assert.equal(resWithCircle.spentSp, 90);
+    assert.equal(resWithCircle.recommendedSkills[0].effectiveGrade, 129);
+    assert.equal(resWithCircle.maxGradeValue, 129);
+  });
+
+  test('does not let acquired purple skill bypass unselected-○ exclusion for ◎, preserves removal cost, and avoids assuming ○ owned over purple (Issue #3)', () => {
+    // What: (1) Acquired 右回り× (-129pt, 50SP) + excluded unselected 右回り○ must still block 右回り◎.
+    // (2) Without ○ in input, recommending ◎ directly over acquired 右回り× must charge 110+50=160 SP,
+    // yield effectiveGrade=303 (174 - (-129)), and grant +400 normal bonus in skillTest mode.
+    const acqPurple = makeSkill(200013, { state: 'acquired', recognizedCost: 50 });
+    const exclCircle = makeSkill(200012, { state: 'unselected', recognizedCost: 90, isExcluded: true });
+    const dbl = makeSkill(200011, { state: 'unselected', recognizedCost: 110 });
+
+    const resExcluded = solver.solve([acqPurple, exclCircle, dbl], {
+      availableSp: 500,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [200012],
+    });
+    assert.deepEqual(
+      resExcluded.recommendedSkills.map((r) => r.skill.id),
+      [200013],
+      'Must only recommend removing purple × and never recommend ◎ when unselected ○ is excluded'
+    );
+
+    const resDirectDoubleGrade = solver.solve([acqPurple, dbl], {
+      availableSp: 160,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'grade',
+    });
+    assert.deepEqual(resDirectDoubleGrade.recommendedSkills.map((r) => r.skill.id), [200011]);
+    assert.equal(resDirectDoubleGrade.spentSp, 160, 'Must preserve purple removal SP (50) + ◎ SP (110)');
+    assert.equal(resDirectDoubleGrade.recommendedSkills[0].effectiveGrade, 303);
+    assert.equal(resDirectDoubleGrade.maxGradeValue, 174);
+
+    const resDirectDoubleTest = solver.solve([acqPurple, dbl], {
+      availableSp: 160,
+      aptitudes: defaultAptitudes,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+      mode: 'skillTest',
+    });
+    assert.equal(resDirectDoubleTest.recommendedSkills[0].bonusPoints, 400);
+    assert.equal(resDirectDoubleTest.skillBonusTotal, 400);
+  });
+
+  test('does not set hasUnverifiedEvoConditions when evo conditions are already satisfied by owned gold skills without normal white skills (Issue #4)', () => {
+    // What: 食いしん坊 (201351, cardId=100101 Lv3) requires 3 skills with mask=1024.
+    // With 3 acquired gold skills carrying mask=1024 and 0 normal white skills, conditions are already satisfied,
+    // so hasUnverifiedEvoConditions must remain falsy.
+    const kui = makeSkill(201351, { state: 'unselected', recognizedCost: 180 });
+    const g1 = makeSkill(200331, { state: 'acquired', recognizedCost: 0 });
+    const g2 = makeSkill(200361, { state: 'acquired', recognizedCost: 0 });
+    const g3 = makeSkill(200461, { state: 'acquired', recognizedCost: 0 });
+
+    const res = solver.solve([kui, g1, g2, g3], {
+      availableSp: 180,
+      aptitudes: defaultAptitudes,
+      selectedCardId: 100101,
+      awakeningLevel: 3,
+      lockedSkillIds: [],
+      excludedSkillIds: [],
+    });
+    assert.equal(res.hasUnverifiedEvoConditions, undefined);
+    assert.equal(res.evolutionRecommendations.some((e) => e.baseSkillId === 201351 && e.canEvolve), true);
+  });
+
+  test('ignores late or duplicate rawResult after worker failure fallback without double-pushing idleQueue or duplicating requestFrame (Issue #12)', () => {
+    // What: After worker 0 triggers onerror during seq=1 (synthesizing fallback and returning worker 0 to idleQueue),
+    // a late rawResult for seq=1 from worker 0 must be ignored so idleWorkerCount stays 1 and requestFrame is not duplicated.
+    const emitted = [];
+    let worker0 = null;
+    const pool = new RecognitionWorkerPool({
+      masterStore,
+      poolSize: 1,
+      workerFactory: () => {
+        worker0 = {
+          onmessage: null,
+          onerror: null,
+          onmessageerror: null,
+          postMessage(msg) {
+            if (msg.type === 'init') {
+              this.onmessage?.({ data: { type: 'ready' } });
+            } else if (msg.type === 'frame' && msg.seq === 1) {
+              this.onerror?.({ message: 'Transient worker error' });
+            }
+          },
+          terminate() {},
+        };
+        return worker0;
+      },
+    });
+    pool.onmessage = (e) => emitted.push(e.data);
+    pool.postMessage({ type: 'init', masterDataUrl: '/data/skill_master.json' });
+    const fakeBitmap = () => ({ width: 100, height: 100, close() {} });
+    pool.postMessage({ type: 'frame', seq: 1, bitmap: fakeBitmap(), timestamp: 1 });
+
+    // Late rawResult arrives from worker0 for seq=1 after fallback recovery already completed
+    worker0.onmessage?.({
+      data: {
+        type: 'rawResult',
+        seq: 1,
+        output: {
+          screenType: 'スキル獲得説明省略表示',
+          screenMode: 'compact',
+          skillPoint: 999,
+          skillPointValid: true,
+          cards: [],
+        },
+        latencyMs: 12,
+      },
+    });
+
+    assert.equal(pool.getIdleWorkerCount(), 1, 'idleQueue must not receive duplicate worker index');
+    assert.equal(
+      emitted.filter((m) => m.type === 'recognitionResult').length,
+      1,
+      'Late rawResult for already-recovered seq must not emit duplicate recognitionResult'
+    );
+    assert.equal(
+      emitted.filter((m) => m.type === 'requestFrame').length,
+      2,
+      'Must emit only initial ready credit (1) + fallback completion credit (1)'
+    );
+    pool.terminate();
+  });
+});
+
+describe('toggleSkillExclude & areAptitudesEqual (Issue #3 & #10 UI state helpers)', () => {
+  test('links unselected ○ exclude toggle to unselected ◎ in the same group while leaving acquired/selected and other rarities untouched (Issue #3)', () => {
+    // What: Toggling exclude on unselected ○ (groupRate=1, rarity=1) must propagate nextExcluded to unselected ◎ (groupRate=2, rarity=1)
+    // in the same groupId, while leaving acquired/selected ◎, gold skills, and other groups untouched.
+    const makeUiSkill = (overrides) => ({
+      id: 1,
+      name: 'テストスキル',
+      recognizedCost: 100,
+      baseCost: 100,
+      gradeValue: 100,
+      rarity: 1,
+      groupId: 100,
+      groupRate: 1,
+      state: 'unselected',
+      isLocked: false,
+      isExcluded: false,
+      canEvolve: false,
+      lastSeenTimestamp: 1000,
+      ...overrides,
+    });
+
+    const initial = [
+      makeUiSkill({ id: 200012, name: '右回り○', groupId: 20001, groupRate: 1, rarity: 1, state: 'unselected' }),
+      makeUiSkill({ id: 200011, name: '右回り◎', groupId: 20001, groupRate: 2, rarity: 1, state: 'unselected' }),
+      makeUiSkill({ id: 200010, name: '右回り金', groupId: 20001, groupRate: 3, rarity: 2, state: 'unselected' }),
+      makeUiSkill({ id: 200022, name: '左回り○', groupId: 20002, groupRate: 1, rarity: 1, state: 'unselected' }),
+      makeUiSkill({ id: 200021, name: '左回り◎', groupId: 20002, groupRate: 2, rarity: 1, state: 'acquired' }),
+      makeUiSkill({ id: 200032, name: '良バ場○', groupId: 20003, groupRate: 1, rarity: 1, state: 'unselected' }),
+      makeUiSkill({ id: 200031, name: '良バ場◎', groupId: 20003, groupRate: 2, rarity: 1, state: 'selected' }),
+    ];
+
+    // Excluding unselected ○ excludes both ○ and unselected ◎ in group 20001, leaving gold skill untouched
+    const afterExclude = toggleSkillExclude(initial, 200012);
+    assert.equal(afterExclude.find((s) => s.id === 200012).isExcluded, true);
+    assert.equal(afterExclude.find((s) => s.id === 200011).isExcluded, true);
+    assert.equal(afterExclude.find((s) => s.id === 200010).isExcluded, false);
+
+    // Un-excluding unselected ○ un-excludes both ○ and unselected ◎ in group 20001
+    const afterUnexclude = toggleSkillExclude(afterExclude, 200012);
+    assert.equal(afterUnexclude.find((s) => s.id === 200012).isExcluded, false);
+    assert.equal(afterUnexclude.find((s) => s.id === 200011).isExcluded, false);
+
+    // Toggling unselected ○ does NOT change acquired or selected ◎ in the same group
+    const afterAcquiredGroup = toggleSkillExclude(initial, 200022);
+    assert.equal(afterAcquiredGroup.find((s) => s.id === 200022).isExcluded, true);
+    assert.equal(afterAcquiredGroup.find((s) => s.id === 200021).isExcluded, false);
+
+    const afterSelectedGroup = toggleSkillExclude(initial, 200032);
+    assert.equal(afterSelectedGroup.find((s) => s.id === 200032).isExcluded, true);
+    assert.equal(afterSelectedGroup.find((s) => s.id === 200031).isExcluded, false);
+
+    // Toggling unselected ◎ directly does NOT link back to ○
+    const afterDoubleOnly = toggleSkillExclude(initial, 200011);
+    assert.equal(afterDoubleOnly.find((s) => s.id === 200011).isExcluded, true);
+    assert.equal(afterDoubleOnly.find((s) => s.id === 200012).isExcluded, false);
+
+    // Unknown skillId returns original array reference
+    assert.equal(toggleSkillExclude(initial, 999999), initial);
+  });
+
+  test('detects unchanged vs changed auto-detected aptitudes so manual edits are preserved on unchanged chara_detail frames (Issue #10)', () => {
+    // What: Unchanged detectedAptitudes compared against lastAutoAptitudes must be treated as equal (skip rollback),
+    // while initial detection (undefined), changed detectedAptitudes, or post-reset detection must apply via mergeAptitudesIfChanged.
+    const detectedFrame1 = {
+      turf: 'A',
+      dirt: 'G',
+      short: 'E',
+      mile: 'A',
+      middle: 'A',
+      long: 'B',
+      nige: 'B',
+      senkou: 'A',
+      sashi: 'C',
+      oikomi: 'G',
+    };
+
+    let lastAutoAptitudes = undefined;
+    let uiAptitudes = {
+      turf: 'G',
+      dirt: 'G',
+      short: 'G',
+      mile: 'G',
+      middle: 'G',
+      long: 'G',
+      nige: 'G',
+      senkou: 'G',
+      sashi: 'G',
+      oikomi: 'G',
+    };
+
+    // Frame 1: initial chara_detail detection applies
+    assert.equal(areAptitudesEqual(lastAutoAptitudes, detectedFrame1), false);
+    lastAutoAptitudes = { ...detectedFrame1 };
+    uiAptitudes = mergeAptitudesIfChanged(uiAptitudes, detectedFrame1);
+    assert.equal(uiAptitudes.mile, 'A');
+
+    // User manually edits mile from A -> S
+    uiAptitudes = { ...uiAptitudes, mile: 'S' };
+
+    // Frame 2: unchanged detectedAptitudes arrives -> must compare equal and skip rollback
+    const detectedFrame2SameValues = { ...detectedFrame1 };
+    assert.equal(areAptitudesEqual(lastAutoAptitudes, detectedFrame2SameValues), true);
+    if (!areAptitudesEqual(lastAutoAptitudes, detectedFrame2SameValues)) {
+      uiAptitudes = mergeAptitudesIfChanged(uiAptitudes, detectedFrame2SameValues);
+    }
+    assert.equal(uiAptitudes.mile, 'S', 'Manual edit must not be rolled back on unchanged frame');
+
+    // Frame 3: genuinely changed detectedAptitudes arrives -> must apply update
+    const detectedFrame3Changed = { ...detectedFrame1, mile: 'B', long: 'A' };
+    assert.equal(areAptitudesEqual(lastAutoAptitudes, detectedFrame3Changed), false);
+    lastAutoAptitudes = { ...detectedFrame3Changed };
+    uiAptitudes = mergeAptitudesIfChanged(uiAptitudes, detectedFrame3Changed);
+    assert.equal(uiAptitudes.mile, 'B');
+    assert.equal(uiAptitudes.long, 'A');
+    assert.equal(areAptitudesEqual(lastAutoAptitudes, { ...detectedFrame3Changed }), true);
+
+    // After reset (lastAutoAptitudes = undefined), re-detecting same values applies again
+    lastAutoAptitudes = undefined;
+    assert.equal(areAptitudesEqual(lastAutoAptitudes, detectedFrame3Changed), false);
   });
 });

@@ -134,7 +134,7 @@ function RecommendedSkillRow({
 }
 
 function EvolutionRow({ evo }: { evo: EvolutionRecommendation }) {
-  const displayDelta = evo.scoreDelta ?? evo.evolvedSkill?.gradeValue;
+  const displayDelta = evo.scoreDelta;
   return (
     <div
       className={`px-2 py-1.5 rounded-md border text-xs flex items-center justify-between gap-2 ${
@@ -162,6 +162,14 @@ function EvolutionRow({ evo }: { evo: EvolutionRecommendation }) {
               {evo.evolvedSkill ? evo.evolvedSkill.name : evo.baseSkillName}
             </span>
           </div>
+          {evo.recommendationNote && (
+            <div
+              className="text-[10px] text-[#7f6958] truncate"
+              title={evo.recommendationNote}
+            >
+              {evo.recommendationNote}
+            </div>
+          )}
         </div>
       </div>
 
@@ -215,7 +223,9 @@ export function OptimizationPanel({
 
   const isSkillTest = mode === 'skillTest';
   const scoreTotal = scoreBreakdown ? scoreBreakdown.total : maxGradeValue;
-  const recommendedScoreGain = recommendedSkills.reduce((acc, r) => acc + (r.scoreGain ?? 0), 0);
+  const recommendedScoreGain =
+    solverResult.totalAdditionalScore ??
+    recommendedSkills.reduce((acc, r) => acc + (r.scoreGain ?? 0), 0);
   const gaugePercent = Math.min(100, availableSp > 0 ? (spentSp / availableSp) * 100 : 0);
 
   return (
@@ -246,13 +256,21 @@ export function OptimizationPanel({
             <div className="text-right font-mono tabular-nums">
               <span className="text-[10px] font-bold text-[#7f6958] block">SP消費状況</span>
               <div className="text-sm font-black text-[#5b4333]">
-                <span className="text-[#d96200]">{spentSp}</span>
+                <span className={solverResult.isOverBudget ? 'text-[#be123c]' : 'text-[#d96200]'}>
+                  {spentSp}
+                </span>
                 <span className="text-[#9e9aa6] mx-0.5">/</span>
                 <span>{availableSp}</span>
               </div>
-              <span className="text-[10px] font-bold text-[#3c8604] block">
-                余り {remainingSp} Pt
-              </span>
+              {solverResult.isOverBudget && solverResult.shortageSp ? (
+                <span className="text-[10px] font-bold text-[#be123c] block">
+                  不足 {solverResult.shortageSp} Pt (ロック超過)
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-[#3c8604] block">
+                  余り {remainingSp} Pt
+                </span>
+              )}
             </div>
           </div>
 
@@ -323,6 +341,11 @@ export function OptimizationPanel({
         </h3>
 
         <div className="p-2 space-y-1.5 bg-[#f4f3f1]">
+          {solverResult.hasUnverifiedEvoConditions && (
+            <div className="text-[10px] font-bold text-[#92400e] bg-[#fffbeb] border border-[#fcd34d] rounded px-2 py-1">
+              白スキル未スキャンのため、一部の進化条件（スキル所持数）を仮達成として試算中です。
+            </div>
+          )}
           {evolutionRecommendations.length === 0 ? (
             <div className="text-xs font-bold text-[#7f6958] bg-white rounded border border-[#d6d3dc] px-2.5 py-2">
               育成ウマ娘またはシナリオを選択すると進化推奨が表示されます

@@ -5,8 +5,20 @@ import { RecognitionAggregator } from './recognitionAggregator.ts';
 
 interface WorkerLike {
   onmessage: ((e: MessageEvent<WorkerToMainMessage>) => void) | null;
+  onerror?: ((e: ErrorEvent) => void) | null;
+  onmessageerror?: ((e: MessageEvent) => void) | null;
   postMessage(message: MainToWorkerMessage, transfer?: Transferable[]): void;
   terminate(): void;
+}
+
+function createPoolFallbackOutput(): RecognitionOutput {
+  return {
+    screenType: '育成完了確認（ホーム画面）',
+    screenMode: 'idle',
+    skillPoint: 0,
+    skillPointValid: false,
+    cards: [],
+  };
 }
 
 interface RecognitionWorkerPoolOptions {
@@ -60,6 +72,7 @@ export class RecognitionWorkerPool {
   private idleQueue: number[] = [];
   private pendingFrames: PendingFrame[] = [];
   private inFlightMeta = new Map<number, { isStaticImage: boolean }>();
+  private workerInFlightSeq = new Map<number, number>();
   private pendingResults = new Map<number, PendingRawResult>();
   private nextExpectedSeq = 1;
   private minValidSeq = 1;
@@ -131,7 +144,11 @@ export class RecognitionWorkerPool {
           this.inFlightMeta.delete(dropped.seq);
           this.emit({ type: 'requestFrame', seq: dropped.seq });
         }
-        this.aggregator.reset();
+        if (msg.scope === 'skills') {
+          this.aggregator.resetSkillsOnly();
+        } else {
+          this.aggregator.reset();
+        }
         break;
     }
   }
@@ -144,6 +161,7 @@ export class RecognitionWorkerPool {
     }
     this.pendingResults.clear();
     this.inFlightMeta.clear();
+    this.workerInFlightSeq.clear();
     this.idleQueue = [];
     for (const w of this.workers) {
       w.terminate();
@@ -158,6 +176,12 @@ export class RecognitionWorkerPool {
       worker.onmessage = (e: MessageEvent<WorkerToMainMessage>) => {
         this.handleWorkerMessage(workerIdx, e.data);
       };
+      worker.onerror = (e) => {
+        this.handleWorkerFailure(workerIdx, e?.message || 'Worker runtime error');
+      };
+      worker.onmessageerror = () => {
+        this.handleWorkerFailure(workerIdx, 'Worker message deserialization error');
+      };
       this.workers.push(worker);
       worker.postMessage({ type: 'init', masterDataUrl, mode: 'pool' });
     }
@@ -170,6 +194,7 @@ export class RecognitionWorkerPool {
       return;
     }
     this.inFlightMeta.set(frame.seq, { isStaticImage: frame.isStaticImage });
+    this.workerInFlightSeq.set(workerIdx, frame.seq);
     worker.postMessage(
       {
         type: 'frame',
@@ -201,6 +226,12 @@ export class RecognitionWorkerPool {
       }
 
       case 'rawResult': {
+        if (this.workerInFlightSeq.get(workerIdx) !== msg.seq) {
+          // Why return early: handleWorkerFailure でフォールバック回収済みの seq に対する遅延/重複 rawResult が
+          // idleQueue 二重登録や余剰 requestFrame クレジット発行を起こすのを防ぐため
+          return;
+        }
+        this.workerInFlightSeq.delete(workerIdx);
         const meta = this.inFlightMeta.get(msg.seq);
         this.inFlightMeta.delete(msg.seq);
 
@@ -234,6 +265,32 @@ export class RecognitionWorkerPool {
         }
         this.emit(msg);
         break;
+    }
+  }
+
+  private handleWorkerFailure(workerIdx: number, reason: string): void {
+    if (this.isTerminated) return;
+    this.emit({
+      type: 'log',
+      level: 'error',
+      message: `Worker[${workerIdx}] failed: ${reason}`,
+    });
+
+    if (!this.readyWorkerIndices.has(workerIdx)) {
+      this.failedWorkerIndices.add(workerIdx);
+      this.maybeEmitPoolReady();
+      return;
+    }
+
+    const failedSeq = this.workerInFlightSeq.get(workerIdx);
+    if (failedSeq !== undefined) {
+      // Why synthesize fallback rawResult: 1フレームでも欠番になると nextExpectedSeq 待ちが永久デッドロックするため
+      this.handleWorkerMessage(workerIdx, {
+        type: 'rawResult',
+        seq: failedSeq,
+        output: createPoolFallbackOutput(),
+        latencyMs: 0,
+      });
     }
   }
 

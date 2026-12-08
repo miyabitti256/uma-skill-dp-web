@@ -55,42 +55,31 @@ function createFallbackOutput(): RecognitionOutput {
 
 async function processFrame(seq: number, bitmap: ImageBitmap) {
   const startTime = performance.now();
-  const width = bitmap.width;
-  const height = bitmap.height;
-
-  // OffscreenCanvas の再利用（毎フレーム確保によるメモリ肥大化を防止）
-  if (!cachedCanvas || cachedCanvas.width !== width || cachedCanvas.height !== height) {
-    cachedCanvas = new OffscreenCanvas(width, height);
-    cachedCtx = cachedCanvas.getContext('2d', { willReadFrequently: true });
-  }
-
-  const offCtx = cachedCtx;
-
-  if (!offCtx || !imageRecognizer) {
-    bitmap.close();
-    const emptyMsg: WorkerToMainMessage = {
-      type: 'rawResult',
-      seq,
-      output: createFallbackOutput(),
-      latencyMs: Math.round(performance.now() - startTime),
-    };
-    ctx.postMessage(emptyMsg);
-    return;
-  }
-
   let output: RecognitionOutput = createFallbackOutput();
 
   try {
-    offCtx.drawImage(bitmap, 0, 0);
-    const imgData = offCtx.getImageData(0, 0, width, height);
-    const pixels = imgData.data;
+    const width = bitmap.width;
+    const height = bitmap.height;
 
-    // 100% 精度検証済みの ImageRecognizer を実行
-    output = imageRecognizer.recognize({
-      data: pixels,
-      width,
-      height,
-    });
+    // Why inside try/finally: OffscreenCanvas生成・getContext例外時でも bitmap.close() と rawResult 返信を保証しデッドロックを防ぐ
+    if (!cachedCanvas || cachedCanvas.width !== width || cachedCanvas.height !== height) {
+      cachedCanvas = new OffscreenCanvas(width, height);
+      cachedCtx = cachedCanvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    const offCtx = cachedCtx;
+    if (offCtx && imageRecognizer) {
+      offCtx.drawImage(bitmap, 0, 0);
+      const imgData = offCtx.getImageData(0, 0, width, height);
+      const pixels = imgData.data;
+
+      // 100% 精度検証済みの ImageRecognizer を実行
+      output = imageRecognizer.recognize({
+        data: pixels,
+        width,
+        height,
+      });
+    }
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
     const logMsg: WorkerToMainMessage = {
@@ -125,6 +114,13 @@ ctx.onmessage = async (e: MessageEvent<MainToWorkerMessage>) => {
         await processFrame(msg.seq, msg.bitmap);
       } else {
         msg.bitmap.close();
+        const fallbackMsg: WorkerToMainMessage = {
+          type: 'rawResult',
+          seq: msg.seq,
+          output: createFallbackOutput(),
+          latencyMs: 0,
+        };
+        ctx.postMessage(fallbackMsg);
       }
       break;
   }

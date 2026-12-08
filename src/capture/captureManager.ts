@@ -185,13 +185,11 @@ export class CaptureManager {
       };
 
       // 共有ウィンドウ名バリデーション
+      // Why throw without calling onError/stopCapture here: 下段 catch 節へ一本化して二重エラー通知・三重停止を防ぐ
       const validation = validateCaptureTarget(label, settings.displaySurface);
       if (!validation.isValid) {
         stream.getTracks().forEach((t) => t.stop());
-        const err = new Error(validation.errorMessage!);
-        this.callbacks.onError(err);
-        this.stopCapture();
-        throw err;
+        throw new Error(validation.errorMessage!);
       }
 
       this.stream = stream;
@@ -228,26 +226,33 @@ export class CaptureManager {
   public async loadVideoFile(file: File | Blob): Promise<void> {
     this.stopCapture();
 
-    const url = URL.createObjectURL(file);
-    const video = document.createElement('video');
-    video.autoplay = true;
-    video.muted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.src = url;
-    this.videoElement = video;
-    this.currentSource = 'video';
+    try {
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.src = url;
+      this.videoElement = video;
+      this.currentSource = 'video';
 
-    await new Promise<void>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve();
-      video.onerror = () => reject(new Error('Failed to load video file'));
-    });
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('Failed to load video file'));
+      });
 
-    await video.play();
-    this.callbacks.onSourceChanged('video');
-    this.startFrameLoop();
-    // ロード完了時に待機中なら直ちに1フレーム目を供給
-    this.supplyNextFrame();
+      await video.play();
+      this.callbacks.onSourceChanged('video');
+      this.startFrameLoop();
+      // ロード完了時に待機中なら直ちに1フレーム目を供給
+      this.supplyNextFrame();
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.stopCapture();
+      this.callbacks.onError(error);
+      throw error;
+    }
   }
 
   /**
@@ -256,14 +261,21 @@ export class CaptureManager {
   public async loadImageFile(file: File | Blob): Promise<void> {
     this.stopCapture();
 
-    const bitmap = await createImageBitmap(file);
-    this.staticImageBitmap = bitmap;
-    this.currentSource = 'image';
-    this.imagePendingSupply = true;
-    this.callbacks.onSourceChanged('image');
+    try {
+      const bitmap = await createImageBitmap(file);
+      this.staticImageBitmap = bitmap;
+      this.currentSource = 'image';
+      this.imagePendingSupply = true;
+      this.callbacks.onSourceChanged('image');
 
-    // 静止画ロード完了時に Worker が待機中なら直ちに供給
-    this.supplyNextFrame();
+      // 静止画ロード完了時に Worker が待機中なら直ちに供給
+      this.supplyNextFrame();
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.stopCapture();
+      this.callbacks.onError(error);
+      throw error;
+    }
   }
 
   /**

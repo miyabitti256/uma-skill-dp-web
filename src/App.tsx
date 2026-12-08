@@ -16,7 +16,8 @@ import {
 } from './capture/captureManager.ts';
 import { SkillSolverAdapter } from './solver/solverAdapter.ts';
 import { RecognitionWorkerPool } from './worker/recognitionWorkerPool.ts';
-import { mergeRecognizedSkills } from './worker/skillMerge.ts';
+import { mergeRecognizedSkills, toggleSkillExclude } from './worker/skillMerge.ts';
+import { areAptitudesEqual, mergeAptitudesIfChanged } from './worker/aptitudeMerge.ts';
 import {
   ScreenMode,
   AptitudeState,
@@ -41,35 +42,6 @@ const DEFAULT_APTITUDES: AptitudeState = {
   sashi: 'G',
   oikomi: 'G',
 };
-
-const APTITUDE_KEYS: (keyof AptitudeState)[] = [
-  'turf',
-  'dirt',
-  'short',
-  'mile',
-  'middle',
-  'long',
-  'nige',
-  'senkou',
-  'sashi',
-  'oikomi',
-];
-
-function mergeAptitudesIfChanged(
-  prev: AptitudeState,
-  incoming: Partial<AptitudeState>
-): AptitudeState {
-  let changed = false;
-  for (const key of APTITUDE_KEYS) {
-    const val = incoming[key];
-    if (val !== undefined && val !== prev[key]) {
-      changed = true;
-      break;
-    }
-  }
-  if (!changed) return prev;
-  return { ...prev, ...incoming };
-}
 
 function App() {
   // マスタデータ
@@ -112,6 +84,17 @@ function App() {
   const frameSeqRef = useRef(0);
   const lastCaptureSizeRef = useRef<{ width: number; height: number } | null>(null);
   const lastDetectedSkillsRef = useRef<DetectedSkillItem[] | null>(null);
+  const lastAutoSpRef = useRef<number | undefined>(undefined);
+  const lastAutoAptitudesRef = useRef<Partial<AptitudeState> | undefined>(undefined);
+  const lastAutoCardIdRef = useRef<number | undefined>(undefined);
+  const lastAutoAwakeningRef = useRef<number | undefined>(undefined);
+
+  const resetAutoDetectionRefs = useCallback(() => {
+    lastAutoSpRef.current = undefined;
+    lastAutoAptitudesRef.current = undefined;
+    lastAutoCardIdRef.current = undefined;
+    lastAutoAwakeningRef.current = undefined;
+  }, []);
 
   // 1. 初期ロード (マスタデータ)
   useEffect(() => {
@@ -169,23 +152,33 @@ function App() {
             lastFpsCalcRef.current = now;
           }
 
-          if (msg.detectedSkillPoint !== undefined) {
+          // Why compare against lastAuto*Ref: RecognitionAggregatorは確定済みの値を毎フレーム再送出するため、
+          // 新たな自動検出値へ変化したフレームのみ反映し、ライブ共有・動画再生中の手動修正が次フレームで戻るのを防ぐ
+          if (msg.detectedSkillPoint !== undefined && msg.detectedSkillPoint !== lastAutoSpRef.current) {
+            lastAutoSpRef.current = msg.detectedSkillPoint;
             setAvailableSp((prev) => (prev === msg.detectedSkillPoint ? prev : msg.detectedSkillPoint!));
             setIsSpAutoDetected((prev) => (prev ? prev : true));
           }
 
-          if (msg.screenMode === 'chara_detail' && msg.detectedAptitudes) {
+          if (
+            msg.screenMode === 'chara_detail' &&
+            msg.detectedAptitudes &&
+            !areAptitudesEqual(lastAutoAptitudesRef.current, msg.detectedAptitudes)
+          ) {
             const incomingApt = msg.detectedAptitudes as Partial<AptitudeState>;
+            lastAutoAptitudesRef.current = { ...incomingApt };
             setAptitudes((prev) => mergeAptitudesIfChanged(prev, incomingApt));
             setIsAptitudeLocked((prev) => (prev ? prev : true));
           }
 
-          if (msg.detectedCardId) {
+          if (msg.detectedCardId && msg.detectedCardId !== lastAutoCardIdRef.current) {
+            lastAutoCardIdRef.current = msg.detectedCardId;
             setSelectedCardId((prev) => (prev === msg.detectedCardId ? prev : msg.detectedCardId));
             setIsCardAutoDetected((prev) => (prev ? prev : true));
           }
 
-          if (msg.detectedAwakeningLevel) {
+          if (msg.detectedAwakeningLevel && msg.detectedAwakeningLevel !== lastAutoAwakeningRef.current) {
+            lastAutoAwakeningRef.current = msg.detectedAwakeningLevel;
             setAwakeningLevel((prev) =>
               prev === msg.detectedAwakeningLevel ? prev : msg.detectedAwakeningLevel!
             );
@@ -239,6 +232,7 @@ function App() {
         setCaptureSource(source);
         if (source === 'idle') {
           lastCaptureSizeRef.current = null;
+          resetAutoDetectionRefs();
           setCaptureSize(null);
           setScreenMode('idle');
           setFps(0);
@@ -266,7 +260,7 @@ function App() {
       workerRef.current = null;
       captureManagerRef.current = null;
     };
-  }, [isDataLoaded]);
+  }, [isDataLoaded, resetAutoDetectionRefs]);
 
   // 進化可能フラグをマスタ・選択中ウマ娘・シナリオ・覚醒Lvから純粋導出
   const effectiveSkills = useMemo(() => {
@@ -331,26 +325,40 @@ function App() {
 
   // 操作ハンドラ
   const handleStartLive = useCallback(async () => {
+    resetAutoDetectionRefs();
     try {
       await captureManagerRef.current?.startLiveCapture();
     } catch (err) {
       console.warn('Live capture canceled or failed:', err);
     }
-  }, []);
+  }, [resetAutoDetectionRefs]);
 
   const handleStopCapture = useCallback(() => {
     captureManagerRef.current?.stopCapture();
   }, []);
 
-  const handleImportFile = useCallback(async (file: File) => {
-    const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(file.name);
-    const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name);
-    if (isVideo) {
-      await captureManagerRef.current?.loadVideoFile(file);
-    } else if (isImage) {
-      await captureManagerRef.current?.loadImageFile(file);
-    }
-  }, []);
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(file.name);
+      const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name);
+      if (isVideo || isImage) {
+        resetAutoDetectionRefs();
+      }
+      try {
+        if (isVideo) {
+          await captureManagerRef.current?.loadVideoFile(file);
+        } else if (isImage) {
+          await captureManagerRef.current?.loadImageFile(file);
+        }
+      } catch (err) {
+        console.warn('File import failed:', err);
+        setErrorMessage(
+          err instanceof Error ? err.message : 'ファイルの読み込みに失敗しました。'
+        );
+      }
+    },
+    [resetAutoDetectionRefs]
+  );
 
   const getVideoElement = useCallback(() => {
     return captureManagerRef.current?.getVideoElement() ?? null;
@@ -366,6 +374,12 @@ function App() {
 
   const handleSeekVideo = useCallback((timeSec: number) => {
     captureManagerRef.current?.seekVideo(timeSec);
+  }, []);
+
+  const handleSpChange = useCallback((sp: number) => {
+    const normalized = Number.isFinite(sp) ? Math.max(0, Math.min(99999, Math.trunc(sp))) : 0;
+    setAvailableSp(normalized);
+    setIsSpAutoDetected(false);
   }, []);
 
   const handleAptitudeChange = useCallback((field: keyof AptitudeState, rank: AptitudeRank) => {
@@ -384,7 +398,16 @@ function App() {
 
   const handleApplySkill = useCallback((skillId: number) => {
     setSkills((prev) =>
-      prev.map((s) => (s.id === skillId ? { ...s, state: 'acquired' as SkillState } : s))
+      prev.map((s) =>
+        s.id === skillId
+          ? {
+              ...s,
+              // Why 'selected' for negative gradeValue: 紫スキルは解除予約('selected')が除去済状態を意味するため
+              state: (s.gradeValue < 0 ? 'selected' : 'acquired') as SkillState,
+              manualStateOverride: true,
+            }
+          : s
+      )
     );
   }, []);
 
@@ -395,20 +418,20 @@ function App() {
   }, []);
 
   const handleToggleExclude = useCallback((skillId: number) => {
-    setSkills((prev) =>
-      prev.map((s) => (s.id === skillId ? { ...s, isExcluded: !s.isExcluded } : s))
-    );
+    setSkills((prev) => toggleSkillExclude(prev, skillId));
   }, []);
 
   const handleSkillStateChange = useCallback((skillId: number, state: SkillState) => {
     setSkills((prev) =>
-      prev.map((s) => (s.id === skillId ? { ...s, state } : s))
+      prev.map((s) => (s.id === skillId ? { ...s, state, manualStateOverride: true } : s))
     );
   }, []);
 
   const handleSkillCostChange = useCallback((skillId: number, newCost: number) => {
     setSkills((prev) =>
-      prev.map((s) => (s.id === skillId ? { ...s, recognizedCost: newCost } : s))
+      prev.map((s) =>
+        s.id === skillId ? { ...s, recognizedCost: newCost, manualCostOverride: true } : s
+      )
     );
   }, []);
 
@@ -418,7 +441,8 @@ function App() {
     frameCountRef.current = 0;
     latencySumRef.current = 0;
     lastFpsCalcRef.current = performance.now();
-    workerRef.current?.postMessage({ type: 'reset' } as MainToWorkerMessage);
+    // Why scope='skills': UI側と同様にスキル蓄積のみをクリアし、確定済みSP・適性・育成ウマ娘の非対称消失を防ぐ
+    workerRef.current?.postMessage({ type: 'reset', scope: 'skills' } as MainToWorkerMessage);
   }, []);
 
   const handleOpenUsage = useCallback(() => {
@@ -487,7 +511,7 @@ function App() {
             mode={solverMode}
             onModeChange={setSolverMode}
             availableSp={availableSp}
-            onSpChange={setAvailableSp}
+            onSpChange={handleSpChange}
             isSpAutoDetected={isSpAutoDetected}
             aptitudes={aptitudes}
             onAptitudeChange={handleAptitudeChange}

@@ -8,6 +8,33 @@ import type {
 } from '../types/recognition.ts';
 import type { RecognitionOutput } from './imageRecognizer.ts';
 
+// 実機の離散ヒント割引率（Lv0..5 + 切れ者 + 乗算複合）— tools/build_templates.py と整合
+const DISCRETE_DISCOUNT_FACTORS = [
+  1.0, 0.9, 0.8, 0.7, 0.65, 0.6, 0.55, 0.5,
+  0.95, 0.85, 0.75, 0.45,
+  0.81, 0.72, 0.63, 0.585, 0.54, 0.46,
+];
+
+/**
+ * 観測された ○/◎ コストから離散ヒント割引率を逆推定し、端数切り捨てで相方スキルの想定コストを算出する。
+ * Why not continuous Math.round: 100->110 の 35%/45% 割引等で Math.round が +1 SP 誤差を生むため。
+ */
+function estimateLinkedCircleCost(
+  sourceBaseSp: number,
+  sourceRecognizedCost: number,
+  targetBaseSp: number
+): number {
+  if (sourceBaseSp <= 0 || sourceRecognizedCost <= 0) {
+    return targetBaseSp;
+  }
+  for (const factor of DISCRETE_DISCOUNT_FACTORS) {
+    if (Math.floor(sourceBaseSp * factor + 1e-9) === sourceRecognizedCost) {
+      return Math.floor(targetBaseSp * factor + 1e-9);
+    }
+  }
+  return Math.floor(targetBaseSp * (sourceRecognizedCost / sourceBaseSp) + 1e-9);
+}
+
 interface AggregatedFrameResult {
   screenMode: ScreenMode;
   detectedSkillPoint?: number;
@@ -43,6 +70,7 @@ export class RecognitionAggregator {
     {
       synthetic: boolean;
       stateCandidate?: { val: SkillState; count: number; lastFrame: number };
+      evoBadgeCandidate?: { val: boolean; count: number; lastFrame: number };
       costCounts?: Map<number, number>;
     }
   >();
@@ -51,18 +79,22 @@ export class RecognitionAggregator {
     this.masterStore = masterStore;
   }
 
-  public reset(): void {
+  public resetSkillsOnly(): void {
     this.accumulatedSkills.clear();
     this.skillMeta.clear();
     this.cachedSkillsArray = [];
     this.skillsDirty = true;
+    this.nextRecognitionOrder = 1;
+  }
+
+  public reset(): void {
+    this.resetSkillsOnly();
     this.lastValidCardId = undefined;
     this.lastValidAwakeningLevel = undefined;
     this.lastValidAptitudes = undefined;
     this.candidateAptitudes = undefined;
     this.lastConfirmedSkillPoint = undefined;
     this.candidateSkillPoint = undefined;
-    this.nextRecognitionOrder = 1;
     this.frameCount = 0;
   }
 
@@ -95,6 +127,41 @@ export class RecognitionAggregator {
     meta.stateCandidate = { val: rawState, count: 1, lastFrame: this.frameCount };
     this.skillMeta.set(skillId, meta);
     return existing.state;
+  }
+
+  /**
+   * 進化バッジ有無を2フレーム連続合意で true/false 双方向に確定する（1フレームノイズ耐性＋解除可能）
+   */
+  private resolveEvoBadge(
+    skillId: number,
+    rawBadge: boolean,
+    existing: DetectedSkillItem | undefined,
+    isStaticImage: boolean
+  ): boolean {
+    const prevBadge = existing ? Boolean(existing.hasEvoBadge ?? existing.canEvolve) : undefined;
+    if (prevBadge === undefined || isStaticImage || rawBadge === prevBadge) {
+      const meta = this.skillMeta.get(skillId);
+      if (meta) meta.evoBadgeCandidate = undefined;
+      return rawBadge;
+    }
+
+    const meta = this.skillMeta.get(skillId) ?? { synthetic: false };
+    const cand = meta.evoBadgeCandidate;
+    if (cand && cand.val === rawBadge && this.frameCount - cand.lastFrame <= 6) {
+      cand.count++;
+      cand.lastFrame = this.frameCount;
+      if (cand.count >= 2) {
+        meta.evoBadgeCandidate = undefined;
+        this.skillMeta.set(skillId, meta);
+        return rawBadge;
+      }
+      this.skillMeta.set(skillId, meta);
+      return prevBadge;
+    }
+
+    meta.evoBadgeCandidate = { val: rawBadge, count: 1, lastFrame: this.frameCount };
+    this.skillMeta.set(skillId, meta);
+    return prevBadge;
   }
 
   private unlockGoldCostsInGroup(groupId: number): void {
@@ -252,10 +319,12 @@ export class RecognitionAggregator {
         const groupId = master ? master.groupId : card.skillId;
         const groupRate = master ? master.groupRate : 1;
 
-        // 固有スキル（最初から獲得済み）の強制獲得済化
+        // 固有スキル（最初から獲得済み）および未解除の紫スキル（現在所持中のマイナススキル）の獲得済化
+        // Why preserve card.state === 'selected': ゲーム内で[+]を押して解除予約中の紫スキルを 'acquired' へ戻さないため
         let rawState = card.state;
         const isUniqueSkill = master && (master.rarity >= 3 || master.needSkillPoint === 0);
-        if (isUniqueSkill && card.needSp === 0) {
+        const isPurpleDebuff = master && master.gradeValue < 0;
+        if ((isUniqueSkill && card.needSp === 0) || (isPurpleDebuff && card.state !== 'selected')) {
           rawState = 'acquired';
         }
         const cardState = this.resolveSkillState(card.skillId, rawState, existing, isStaticImage);
@@ -303,11 +372,14 @@ export class RecognitionAggregator {
 
           if (circleSkill && doubleSkill) {
             if (groupRate === 1) {
-              const discountRatio =
-                circleSkill.needSkillPoint > 0 && cardState === 'unselected' && recognizedCost > 0
-                  ? recognizedCost / circleSkill.needSkillPoint
-                  : 1.0;
-              const doubleCost = Math.round(doubleSkill.needSkillPoint * discountRatio);
+              const doubleCost =
+                cardState === 'unselected' && recognizedCost > 0
+                  ? estimateLinkedCircleCost(
+                      circleSkill.needSkillPoint,
+                      recognizedCost,
+                      doubleSkill.needSkillPoint
+                    )
+                  : doubleSkill.needSkillPoint;
 
               if (!this.accumulatedSkills.has(doubleSkill.id)) {
                 this.accumulatedSkills.set(doubleSkill.id, {
@@ -363,11 +435,14 @@ export class RecognitionAggregator {
                   this.skillsDirty = true;
                 }
               } else {
-                const discountRatio =
-                  doubleSkill.needSkillPoint > 0 && recognizedCost > 0 && cardState === 'unselected'
-                    ? recognizedCost / doubleSkill.needSkillPoint
-                    : 1.0;
-                const circleCost = Math.round(circleSkill.needSkillPoint * discountRatio);
+                const circleCost =
+                  cardState === 'unselected' && recognizedCost > 0
+                    ? estimateLinkedCircleCost(
+                        doubleSkill.needSkillPoint,
+                        recognizedCost,
+                        circleSkill.needSkillPoint
+                      )
+                    : circleSkill.needSkillPoint;
                 this.accumulatedSkills.set(circleSkill.id, {
                   id: circleSkill.id,
                   name: circleSkill.name,
@@ -392,8 +467,14 @@ export class RecognitionAggregator {
           }
         }
 
-        const canEvolve = Boolean(card.canEvolve || existing?.canEvolve);
-        const hasEvoBadge = Boolean(card.canEvolve || existing?.hasEvoBadge || existing?.canEvolve);
+        const resolvedBadge = this.resolveEvoBadge(
+          card.skillId,
+          Boolean(card.canEvolve),
+          existing,
+          isStaticImage
+        );
+        const canEvolve = resolvedBadge;
+        const hasEvoBadge = resolvedBadge;
         const latestMeta = this.skillMeta.get(card.skillId);
         const nextMeta = latestMeta
           ? { ...latestMeta, synthetic: false, costCounts: nextCostCounts }

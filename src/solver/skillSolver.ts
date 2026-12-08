@@ -168,6 +168,7 @@ interface PreparedCandidate {
   isLocked: boolean;
   optNewMask: number;
   hasBadge: boolean;
+  assumesLowerCircleOwned: boolean;
 }
 
 export class TypeScriptSkillSolver implements ISkillSolver {
@@ -191,10 +192,16 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       { skill: DetectedSkillItem; effectiveGrade: number }
     >();
     const candidateSkills: DetectedSkillItem[] = [];
+    const excludedUnselectedCircleGroupIds = new Set<number>();
     let hasNormalWhiteSkillsInInput = false;
 
     for (const skill of skills) {
-      if (skill.isExcluded || excludedSet.has(skill.id)) continue;
+      if (skill.isExcluded || excludedSet.has(skill.id)) {
+        if (skill.state === 'unselected' && skill.rarity === 1 && skill.groupRate === 1) {
+          excludedUnselectedCircleGroupIds.add(skill.groupId);
+        }
+        continue;
+      }
 
       if (skill.rarity === 1 && skill.id < 900000) {
         hasNormalWhiteSkillsInInput = true;
@@ -211,6 +218,11 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       );
 
       if (skill.state === 'acquired' || skill.state === 'selected') {
+        // Why skip selected purple debuff: 解除選択済('selected')の紫スキルは除去済み扱いのため、
+        // 現在評価点への負値加算・再度の解除推奨・同系統白スキルへの負値 baseGroupEff 引き継ぎを防ぐ
+        if (skill.gradeValue < 0 && skill.state === 'selected') {
+          continue;
+        }
         const existing = acquiredOrSelectedByGroup.get(skill.groupId);
         if (
           !existing ||
@@ -228,17 +240,40 @@ export class TypeScriptSkillSolver implements ISkillSolver {
 
     let currentGradeSum = 0;
     let acquiredSkillBonus = 0;
+    let hasOwnedInnateUnique = false;
     const baseOwnedMasks: number[] = [];
     const lowerOwnedMaskByGroup = new Map<number, number>();
+    const removablePurpleByGroup = new Map<
+      number,
+      { skill: DetectedSkillItem; effectiveGrade: number; cost: number }
+    >();
     for (const [groupId, entry] of acquiredOrSelectedByGroup) {
       const master = this.masterStore.skillsById.get(entry.skill.id);
       const condMask = master?.conditionMask ?? 0;
       baseOwnedMasks.push(condMask);
       lowerOwnedMaskByGroup.set(groupId, condMask);
 
+      // Why check baseNeedSp > 0 && recognizedCost > 0: 解除不可の紫スキル(SP=0, 13種)や
+      // 解除コスト未指定の既存テスト入力(recognizedCost=0)を誤って解除候補にしないため
+      const baseNeedSp = master ? master.needSkillPoint : entry.skill.baseCost;
+      if (
+        entry.skill.state === 'acquired' &&
+        entry.skill.gradeValue < 0 &&
+        baseNeedSp > 0 &&
+        entry.skill.recognizedCost > 0
+      ) {
+        removablePurpleByGroup.set(groupId, {
+          skill: entry.skill,
+          effectiveGrade: entry.effectiveGrade,
+          cost: entry.skill.recognizedCost,
+        });
+      }
+
       // Why exclude body innate uniques: fixed Lv*170 innate unique grades belong to the separate
       // unique skill category in-game, not 到達想定スキル評価点.
-      if (!isInnateUniqueSkill(master, entry.skill)) {
+      if (isInnateUniqueSkill(master, entry.skill)) {
+        hasOwnedInnateUnique = true;
+      } else {
         currentGradeSum += entry.effectiveGrade;
       }
       if (isSkillTest && entry.skill.groupRate > 0 && entry.skill.gradeValue > 0) {
@@ -247,7 +282,9 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     }
 
     // 育成ウマ娘本人の初期固有スキルも進化条件の所持数カウント対象に含める
-    if (selectedCardId) {
+    // Why check !hasOwnedInnateUnique: ★1〜2固有(rarity=3)と★3+固有(rarity=4/5)は別groupIdのため、
+    // すでに本体固有がacquired済みの場合はcard.uniqueSkillId(★3+側)の二重カウントを防ぐ。
+    if (selectedCardId && !hasOwnedInnateUnique) {
       const card = this.masterStore.cardsById.get(selectedCardId);
       if (card && card.uniqueSkillId > 0) {
         const uniqueMaster = this.masterStore.skillsById.get(card.uniqueSkillId);
@@ -301,20 +338,43 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       );
 
       const baseGroupEff = acquiredLower ? acquiredLower.effectiveGrade : 0;
-      let cost = skill.recognizedCost;
+      const removablePurple = removablePurpleByGroup.get(skill.groupId);
+      // Why add removablePurple.cost: 同系統の紫スキル所持中は解除SPを支払ってからでないと上位白スキルを取得できないため
+      let cost = skill.recognizedCost + (removablePurple ? removablePurple.cost : 0);
       let baseGain = Math.max(0, effGrade - baseGroupEff);
+      let assumesLowerCircleOwned = false;
 
       // ◎系スキル (rarity === 1 && groupRate === 2)
       if (skill.rarity === 1 && skill.groupRate === 2) {
         const lowerUnselected = unselectedGroupRate1Map.get(skill.groupId);
         if (lowerUnselected) {
-          // ○ も未取得候補にある場合: ◎ を取るには ○ のコスト + ◎ のコストが必要
-          cost = lowerUnselected.recognizedCost + skill.recognizedCost;
+          // ○ も未取得候補にある場合: ◎ を取るには ○ のコスト + ◎ のコスト (+ 紫解除コスト) が必要
+          cost =
+            lowerUnselected.recognizedCost +
+            skill.recognizedCost +
+            (removablePurple ? removablePurple.cost : 0);
           baseGain = Math.max(0, effGrade - baseGroupEff);
         } else {
+          // Why skip: 未選択の下位○がユーザー除外されている場合、実機では○を取得せず◎を単独取得できないため
+          if (
+            !(acquiredLower && acquiredLower.skill.groupRate >= 1) &&
+            excludedUnselectedCircleGroupIds.has(skill.groupId)
+          ) {
+            continue;
+          }
           // ○ が selected / acquired、または候補にない場合: 下位スキルの実効評価点を差し引いて差分にする
+          // Why check !hasPurpleLower: 紫スキル(groupRate < 1)所持中は下位○を既所持とみなせないため
+          const hasPurpleLower = Boolean(acquiredLower && acquiredLower.skill.groupRate < 1);
           const groupSkills = this.masterStore.skillsByGroupId.get(skill.groupId);
-          const lowerMaster = groupSkills ? groupSkills.find((s) => s.groupRate === 1) : undefined;
+          const lowerMaster =
+            !hasPurpleLower && groupSkills
+              ? groupSkills.find((s) => s.groupRate === 1)
+              : undefined;
+          // Why check lowerMaster: 継承固有スキル等も rarity=1 && groupRate=2 になり得るため、
+          // 実際に下位○(groupRate=1)がマスタに存在する場合のみ○既所持前提の差分扱いとする
+          if (lowerMaster) {
+            assumesLowerCircleOwned = true;
+          }
           const lowerMasterEff = lowerMaster
             ? calculateEffectiveGradeValue(
                 lowerMaster.gradeValue,
@@ -323,9 +383,9 @@ export class TypeScriptSkillSolver implements ISkillSolver {
                 aptitudes
               )
             : 0;
-          const lowerEffGrade = Math.max(baseGroupEff, lowerMasterEff);
+          const lowerEffGrade = lowerMaster ? Math.max(baseGroupEff, lowerMasterEff) : baseGroupEff;
           baseGain = Math.max(0, effGrade - lowerEffGrade);
-          cost = skill.recognizedCost;
+          cost = skill.recognizedCost + (removablePurple ? removablePurple.cost : 0);
         }
       }
 
@@ -343,6 +403,7 @@ export class TypeScriptSkillSolver implements ISkillSolver {
         isLocked,
         optNewMask,
         hasBadge,
+        assumesLowerCircleOwned,
       };
       preparedCandidates.push(cand);
 
@@ -355,6 +416,15 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     }
 
     let remainingBudget = availableSp;
+    // Why deduct locked purple before groupSupplyMask: ロックされた紫解除SPを先に差し引かないと、
+    // 進化条件の供給可能候補判定(cand.cost <= remainingBudget)が実予算を超過して見積もられるため
+    for (const [groupId, purple] of removablePurpleByGroup) {
+      if (Math.abs(purple.effectiveGrade) <= 0) continue;
+      const isPurpleLocked = purple.skill.isLocked || lockedSet.has(purple.skill.id);
+      if (isPurpleLocked && !lockedCandidateByGroup.has(groupId)) {
+        remainingBudget -= purple.cost;
+      }
+    }
     const groupSupplyMask = new Map<number, number>();
     for (const [groupId, lockedCand] of lockedCandidateByGroup) {
       remainingBudget -= lockedCand.cost;
@@ -362,7 +432,7 @@ export class TypeScriptSkillSolver implements ISkillSolver {
         groupSupplyMask.set(groupId, lockedCand.optNewMask);
       }
     }
-    if (remainingBudget > 0) {
+    if (remainingBudget >= 0) {
       for (const cand of preparedCandidates) {
         if (cand.isLocked || lockedCandidateByGroup.has(cand.skill.groupId)) continue;
         if (cand.cost > remainingBudget || cand.optNewMask === 0) continue;
@@ -383,19 +453,23 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     // 2b. 候補スキルのオプション構築（通常 + 進化前提オプション）
     const unlockedByGroup = new Map<number, DpOption[]>();
     const lockedByGroup = new Map<number, { groupRate: number; options: DpOption[] }>();
+    let hasUnverifiedEvoConditions = false;
+    const markUnverifiedEvoCondition = () => {
+      hasUnverifiedEvoConditions = true;
+    };
 
     for (const cand of preparedCandidates) {
       const { skill, effGrade, cost, baseGain, baseGroupEff, isLocked, optNewMask, hasBadge } =
         cand;
       const acquiredLower = acquiredOrSelectedByGroup.get(skill.groupId);
       const skillOptions: DpOption[] = [];
-      const baseGroupBonus =
-        isSkillTest &&
-        acquiredLower &&
-        acquiredLower.skill.groupRate > 0 &&
-        acquiredLower.skill.gradeValue > 0
+      const baseGroupBonus = !isSkillTest
+        ? 0
+        : acquiredLower && acquiredLower.skill.groupRate > 0 && acquiredLower.skill.gradeValue > 0
           ? tierBonus(acquiredLower.skill.rarity)
-          : 0;
+          : cand.assumesLowerCircleOwned
+            ? SKILL_TEST_BONUS.normal
+            : 0;
 
       const calcOptionValues = (optionEffectiveGrade: number, hasEvo: boolean) => {
         const bonusPoints = isSkillTest
@@ -467,7 +541,8 @@ export class TypeScriptSkillSolver implements ISkillSolver {
             skill.groupId,
             optNewMask,
             countBaseOwned,
-            maxOtherNewAvailable
+            maxOtherNewAvailable,
+            markUnverifiedEvoCondition
           );
           for (const evoDetail of evoDetails) {
             const evoGain = Math.max(0, evoDetail.evoEff - baseGroupEff);
@@ -493,6 +568,32 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       }
     }
 
+    // 解除可能な紫スキル（マイナススキル）の解除オプションを同グループへ追加（同系統白スキルと排他選択）
+    for (const [groupId, purple] of removablePurpleByGroup) {
+      const recoveryGrade = Math.abs(purple.effectiveGrade);
+      if (recoveryGrade <= 0) continue;
+      const isPurpleLocked = purple.skill.isLocked || lockedSet.has(purple.skill.id);
+      const removalOpt: DpOption = {
+        skill: purple.skill,
+        actualCost: purple.cost,
+        dpCost: isPurpleLocked ? 0 : purple.cost,
+        effectiveGrade: recoveryGrade,
+        bonusPoints: 0,
+        scoreValue: recoveryGrade,
+        costPerformance: purple.cost > 0 ? Number((recoveryGrade / purple.cost).toFixed(2)) : 999,
+        isLocked: isPurpleLocked,
+        needSc: 0,
+        optNewMask: 0,
+      };
+      if (isPurpleLocked && !lockedByGroup.has(groupId)) {
+        lockedByGroup.set(groupId, { groupRate: purple.skill.groupRate, options: [removalOpt] });
+      } else if (!lockedByGroup.has(groupId)) {
+        const list = unlockedByGroup.get(groupId) || [];
+        list.push(removalOpt);
+        unlockedByGroup.set(groupId, list);
+      }
+    }
+
     // 3. ロック（必須取得）スキル & DPグループ構築
     const dpGroups: DpGroup[] = [];
 
@@ -504,7 +605,8 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       });
     }
 
-    if (remainingBudget > 0) {
+    // Why >= 0: ロック合計が所持SPとちょうど一致しても 0 SP で取得可能な候補を DP に残すため
+    if (remainingBudget >= 0) {
       for (const [groupId, groupOptions] of unlockedByGroup) {
         if (lockedByGroup.has(groupId)) continue;
         dpGroups.push({
@@ -571,7 +673,8 @@ export class TypeScriptSkillSolver implements ISkillSolver {
         groupId,
         0,
         countBaseOwned,
-        maxOtherNewAvailable
+        maxOtherNewAvailable,
+        markUnverifiedEvoCondition
       );
       if (evoDetails.length === 0) continue;
 
@@ -628,15 +731,18 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       aptitudes
     );
 
-    if (isSkillTest) {
-      for (const rec of evolutionRecommendations) {
-        if (!rec.canEvolve) continue;
-        const assigned = dpEvolutionAssignments.get(rec.baseSkillId);
-        if (!assigned || assigned.evoDetail.slotType !== rec.slotType) continue;
+    for (const rec of evolutionRecommendations) {
+      if (!rec.canEvolve) continue;
+      const assigned = dpEvolutionAssignments.get(rec.baseSkillId);
+      if (!assigned || assigned.evoDetail.slotType !== rec.slotType) continue;
+      if (isSkillTest) {
         const baseMaster = this.masterStore.skillsById.get(rec.baseSkillId);
         const baseRarity = baseMaster ? baseMaster.rarity : rec.slotType === 'succession' ? 1 : 2;
         rec.scoreDelta =
           assigned.evoDetail.evoDelta + (SKILL_TEST_BONUS.evolved - tierBonus(baseRarity));
+      } else {
+        // Why set scoreDelta in grade mode too: OptimizationPanel must show incremental evoDelta rather than raw evolvedSkill.gradeValue
+        rec.scoreDelta = assigned.evoDetail.evoDelta;
       }
     }
 
@@ -662,10 +768,21 @@ export class TypeScriptSkillSolver implements ISkillSolver {
       evolutionRecommendations,
     };
 
+    if (spentSp > availableSp) {
+      result.isOverBudget = true;
+      result.shortageSp = spentSp - availableSp;
+    }
+
+    if (hasUnverifiedEvoConditions) {
+      result.hasUnverifiedEvoConditions = true;
+    }
+
     if (isSkillTest) {
       const recommendedBonus = finalRecommended.reduce((acc, r) => acc + (r.bonusPoints ?? 0), 0);
       const skillBonusTotal = acquiredSkillBonus + recommendedBonus + acquiredEvolutionBonus;
       result.skillBonusTotal = skillBonusTotal;
+      result.totalAdditionalScore =
+        totalAdditionalGrade + recommendedBonus + acquiredEvolutionBonus;
       result.scoreBreakdown = {
         gradeValue: maxGradeValue,
         skillBonus: skillBonusTotal,
@@ -1219,14 +1336,22 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     selfGroupId: number,
     selfNewMask: number,
     countBaseOwned: (mask: number) => number,
-    maxOtherNewAvailable: (mask: number, excludeGroupId: number) => number
+    maxOtherNewAvailable: (mask: number, excludeGroupId: number) => number,
+    onUnverifiedConditionBypass?: () => void
   ): ReqCondition[][] | null {
-    if (
-      hasBadge ||
-      !hasNormalWhiteSkillsInInput ||
-      !requiredSkillConditions ||
-      requiredSkillConditions.length === 0
-    ) {
+    if (!requiredSkillConditions || requiredSkillConditions.length === 0 || hasBadge) {
+      return [[]];
+    }
+    // Why check countBaseOwned before !hasNormalWhiteSkillsInInput: 所持金スキルや固有スキルだけで
+    // 既に進化条件を満たしている場合に、通常白スキル不在を理由に誤って未検証警告を出さないため
+    const allSatisfiedByBaseOwned = requiredSkillConditions.every((orList) =>
+      orList.some((req) => req.count - countBaseOwned(req.mask) <= 0)
+    );
+    if (allSatisfiedByBaseOwned) {
+      return [[]];
+    }
+    if (!hasNormalWhiteSkillsInInput) {
+      onUnverifiedConditionBypass?.();
       return [[]];
     }
 
@@ -1288,6 +1413,9 @@ export class TypeScriptSkillSolver implements ISkillSolver {
   }
 
   private formatRecommendationReason(option: DpOption): string | undefined {
+    if (option.skill.gradeValue < 0) {
+      return option.isLocked ? 'マイナススキル解除（ロック中）' : 'マイナススキル解除';
+    }
     if (option.isLocked) {
       return '必須取得（ロック中）';
     }
@@ -1383,7 +1511,8 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     selfGroupId: number,
     selfNewMask: number,
     countBaseOwned: (mask: number) => number,
-    maxOtherNewAvailable: (mask: number, excludeGroupId: number) => number
+    maxOtherNewAvailable: (mask: number, excludeGroupId: number) => number,
+    onUnverifiedConditionBypass?: () => void
   ): EvoOptionDetail[] {
     const details: EvoOptionDetail[] = [];
     const bonusDelta = isSkillTest ? SKILL_TEST_BONUS.evolved - SKILL_TEST_BONUS.rare : 0;
@@ -1415,7 +1544,8 @@ export class TypeScriptSkillSolver implements ISkillSolver {
           selfGroupId,
           selfNewMask,
           countBaseOwned,
-          maxOtherNewAvailable
+          maxOtherNewAvailable,
+          onUnverifiedConditionBypass
         );
         if (!combos) continue;
 
@@ -1559,12 +1689,21 @@ export class TypeScriptSkillSolver implements ISkillSolver {
     // 2. シナリオ進化（DP で割当された最大2枠）
     if (scenarioId && maxScen > 0) {
       const scEvos = this.masterStore.scenarioEvolutionsByScenarioId.get(scenarioId) || [];
+      const seenScenarioBaseIds = new Set<number>();
       let evolvedCount = 0;
 
       for (const evoItem of scEvos) {
         if (evolvedCount >= maxScen) break;
+        if (seenScenarioBaseIds.has(evoItem.baseSkillId)) continue;
         const assigned = dpEvolutionAssignments.get(evoItem.baseSkillId);
-        if (!assigned || assigned.evoDetail.slotType !== 'scenario') continue;
+        if (
+          !assigned ||
+          assigned.evoDetail.slotType !== 'scenario' ||
+          assigned.evoDetail.evolvedSkill.id !== evoItem.evolvedSkillId
+        ) {
+          continue;
+        }
+        seenScenarioBaseIds.add(evoItem.baseSkillId);
 
         const baseSkill = this.masterStore.skillsById.get(evoItem.baseSkillId);
         const baseName = baseSkill ? baseSkill.name : `スキル #${evoItem.baseSkillId}`;

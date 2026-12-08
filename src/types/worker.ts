@@ -5,7 +5,7 @@ import type { RecognitionOutput } from '../worker/imageRecognizer.ts';
 export type MainToWorkerMessage =
   | { type: 'init'; masterDataUrl: string; mode?: 'pool' }
   | { type: 'frame'; seq: number; bitmap: ImageBitmap; timestamp: number; isStaticImage?: boolean }
-  | { type: 'reset' };
+  | { type: 'reset'; scope?: 'all' | 'skills' };
 
 // Worker -> Main messages
 export type WorkerToMainMessage =
