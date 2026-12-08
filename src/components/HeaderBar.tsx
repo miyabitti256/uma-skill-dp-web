@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Bug, HelpCircle } from 'lucide-react';
+import { Bug, HelpCircle, History } from 'lucide-react';
 import { ScreenMode } from '../types/recognition.ts';
 import { CaptureSourceType } from '../capture/captureManager.ts';
 
@@ -13,6 +13,7 @@ interface HeaderBarProps {
   onStopCapture: () => void;
   onImportFile: (file: File) => void;
   onOpenUsage: () => void;
+  onOpenChangelog: () => void;
   onOpenBugReport: () => void;
 }
 
@@ -62,6 +63,7 @@ export function HeaderBar({
   onStopCapture,
   onImportFile,
   onOpenUsage,
+  onOpenChangelog,
   onOpenBugReport,
 }: HeaderBarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -122,7 +124,7 @@ export function HeaderBar({
       </div>
 
       {/* 右側: 計測ステータス & 画面モード */}
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex items-center gap-1.5 text-xs flex-wrap">
         <div className="flex items-center gap-1.5 text-[#5b4333] bg-white/95 px-2.5 py-0.5 rounded border border-[#599c08] font-mono font-bold tabular-nums">
           <span>{fps} FPS</span>
           <span className="text-[#c6c3cc]">|</span>
@@ -144,6 +146,16 @@ export function HeaderBar({
         >
           <HelpCircle className="w-3.5 h-3.5 text-[#56b308]" />
           使い方
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenChangelog}
+          className="uma-btn px-2.5 py-1 text-xs font-extrabold flex items-center gap-1"
+          title="更新履歴を確認"
+        >
+          <History className="w-3.5 h-3.5 text-[#56b308]" />
+          更新履歴
         </button>
 
         <button

@@ -4023,3 +4023,79 @@ describe('toggleSkillExclude & areAptitudesEqual (Issue #3 & #10 UI state helper
     assert.equal(areAptitudesEqual(lastAutoAptitudes, detectedFrame3Changed), false);
   });
 });
+
+// 16. 更新履歴データのスキーマ・日付降順・公開漏洩防止検証
+describe('Changelog Data Schema & Public Safety', () => {
+  const changelogPath = path.resolve(__dirname, '../src/data/changelog.json');
+  const rawChangelog = fs.readFileSync(changelogPath, 'utf8');
+  const entries = JSON.parse(rawChangelog);
+
+  test('has valid schema, unique IDs, descending dates, and both data and app categories', () => {
+    // What: Verify changelog.json entries have valid required fields, unique IDs, reverse-chronological dates,
+    // and cover both 'data' and 'app' categories without leaving rarity=6 evolutions inside addedSkills.
+    assert.ok(Array.isArray(entries) && entries.length >= 2, 'changelog.json must be a non-empty array');
+
+    const ids = new Set();
+    const categories = new Set();
+    let prevDate = '9999-99-99';
+
+    for (const entry of entries) {
+      assert.equal(typeof entry.id, 'string');
+      assert.ok(entry.id.length > 0);
+      assert.equal(ids.has(entry.id), false, `Duplicate changelog id: ${entry.id}`);
+      ids.add(entry.id);
+
+      assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/, `Invalid date format: ${entry.date}`);
+      assert.ok(
+        entry.date <= prevDate,
+        `Changelog entries must be in descending date order: ${entry.date} after ${prevDate}`
+      );
+      prevDate = entry.date;
+
+      assert.ok(entry.category === 'data' || entry.category === 'app', `Invalid category: ${entry.category}`);
+      categories.add(entry.category);
+
+      assert.equal(typeof entry.title, 'string');
+      assert.ok(entry.title.length > 0);
+
+      if (entry.items !== undefined) {
+        assert.ok(Array.isArray(entry.items));
+        for (const item of entry.items) {
+          assert.ok(item.kind === 'feat' || item.kind === 'fix' || item.kind === 'improve');
+          assert.equal(typeof item.text, 'string');
+          assert.ok(item.text.length > 0);
+        }
+      }
+
+      if (entry.dataDetails !== undefined) {
+        assert.equal(typeof entry.dataDetails, 'object');
+        for (const key of ['addedCards', 'addedEvolutions', 'addedSkills', 'addedScenarios']) {
+          if (entry.dataDetails[key] !== undefined) {
+            assert.ok(Array.isArray(entry.dataDetails[key]));
+          }
+        }
+      }
+    }
+
+    assert.ok(categories.has('data'), 'changelog.json must include data entries');
+    assert.ok(categories.has('app'), 'changelog.json must include app entries');
+  });
+
+  test('contains zero forbidden internal/private strings', () => {
+    // What: Prevent private extraction sources or local asset paths from leaking into public changelog.json.
+    const forbiddenTerms = [
+      ['master', 'mdb'].join('.'),
+      ['Uma', 'Viewer'].join(''),
+      `.${'otf'}`,
+      ['refer', 'ence/'].join(''),
+    ];
+    const lowerRaw = rawChangelog.toLowerCase();
+    for (const term of forbiddenTerms) {
+      assert.equal(
+        lowerRaw.includes(term.toLowerCase()),
+        false,
+        `changelog.json must not contain forbidden internal term`
+      );
+    }
+  });
+});

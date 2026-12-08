@@ -6,6 +6,7 @@ import { OptimizationPanel } from './components/OptimizationPanel.tsx';
 import { RecognizedSkillsPanel } from './components/RecognizedSkillsPanel.tsx';
 import { CapturePreview } from './components/CapturePreview.tsx';
 import { UsageModal } from './components/UsageModal.tsx';
+import { ChangelogModal } from './components/ChangelogModal.tsx';
 import { BugReportModal } from './components/BugReportModal.tsx';
 
 import { MasterStore } from './data/masterStore.ts';
@@ -55,7 +56,7 @@ function App() {
   const [screenMode, setScreenMode] = useState<ScreenMode>('idle');
   const [fps, setFps] = useState(0);
   const [latencyMs, setLatencyMs] = useState(0);
-  const [activeModal, setActiveModal] = useState<'usage' | 'bugReport' | null>(null);
+  const [activeModal, setActiveModal] = useState<'usage' | 'changelog' | 'bugReport' | null>(null);
 
   // 育成条件（初期値: SP=0, 適性=すべてG）
   const [availableSp, setAvailableSp] = useState<number>(0);
@@ -449,6 +450,10 @@ function App() {
     setActiveModal('usage');
   }, []);
 
+  const handleOpenChangelog = useCallback(() => {
+    setActiveModal('changelog');
+  }, []);
+
   const handleOpenBugReport = useCallback(() => {
     setActiveModal('bugReport');
   }, []);
@@ -476,6 +481,7 @@ function App() {
         onStopCapture={handleStopCapture}
         onImportFile={handleImportFile}
         onOpenUsage={handleOpenUsage}
+        onOpenChangelog={handleOpenChangelog}
         onOpenBugReport={handleOpenBugReport}
       />
 
@@ -566,6 +572,7 @@ function App() {
       </footer>
 
       <UsageModal isOpen={activeModal === 'usage'} onClose={handleCloseModal} />
+      <ChangelogModal isOpen={activeModal === 'changelog'} onClose={handleCloseModal} />
       <BugReportModal isOpen={activeModal === 'bugReport'} onClose={handleCloseModal} />
     </div>
   );
