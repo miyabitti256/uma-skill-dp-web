@@ -1,7 +1,17 @@
 import { useState, useMemo } from 'react';
 import { SolverResult, SolverMode, RecommendedSkill, EvolutionRecommendation } from '../types/solver.ts';
-import { Plus, Lock, Ban, ChevronRight, AlertCircle } from 'lucide-react';
+import { Lock, Ban, ChevronRight, AlertCircle } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
+import {
+  UmaBadge,
+  UmaButton,
+  UmaGauge,
+  UmaSkillCard,
+  UmaTabs,
+  UmaTabOption,
+  UmaWindow,
+  getSkillCardTier,
+} from './ui/index.ts';
 
 interface OptimizationPanelProps {
   mode: SolverMode;
@@ -11,6 +21,13 @@ interface OptimizationPanelProps {
   onToggleLock: (skillId: number) => void;
   onToggleExclude: (skillId: number) => void;
 }
+
+type SortKey = 'order' | 'costPerformance';
+
+const SORT_OPTIONS: ReadonlyArray<UmaTabOption<SortKey>> = [
+  { value: 'order', label: '認識順' },
+  { value: 'costPerformance', label: 'コスパ順' },
+];
 
 interface RecommendedSkillRowProps {
   mode: SolverMode;
@@ -31,156 +48,130 @@ function RecommendedSkillRow({
   const isSkillTest = mode === 'skillTest';
   const scoreGain = item.scoreGain ?? effectiveGrade;
   const bonusPoints = item.bonusPoints ?? 0;
-  const isGold = skill.rarity === 2;
-  const isUnique = skill.rarity >= 3;
-
-  const cardClass = isUnique
-    ? 'uma-skill-rainbow'
-    : isGold
-    ? 'uma-skill-gold'
-    : 'uma-skill-white';
-
-  const iconClass = isUnique
-    ? 'uma-icon-frame-rainbow'
-    : isGold
-    ? 'uma-icon-frame-gold'
-    : 'uma-icon-frame-white';
+  const isDebuff = skill.gradeValue < 0;
 
   return (
-    <div
-      className={`uma-animate-card uma-skill-card px-2 py-1.5 flex items-center justify-between gap-2 ${cardClass}`}
-    >
-      {/* 左: ゲーム風スキルアイコン枠 + テキスト */}
-      <div className="flex items-center gap-2 min-w-0 flex-1">
-        <div
-          className={`w-7 h-7 rounded-md flex items-center justify-center font-black text-[11px] shrink-0 ${iconClass}`}
-        >
-          {isUnique ? '固' : isGold ? '金' : '白'}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-extrabold text-[#5b4333] truncate">{skill.name}</span>
-            {item.reason && (
-              <span className="text-[10px] text-[#0369a1] bg-white/90 px-1.5 py-0.5 rounded border border-[#7dd3fc] font-bold shrink-0 leading-none">
-                {item.reason}
-              </span>
-            )}
+    <UmaSkillCard
+      tier={getSkillCardTier(skill)}
+      className="uma-animate-card"
+      header={
+        <>
+          <span className="uma-skill-name truncate">{skill.name}</span>
+          {item.reason && (
+            <UmaBadge variant="kind" tone="blue" className="bg-white/90 border-[#7dd3fc] shrink-0">
+              {item.reason}
+            </UmaBadge>
+          )}
+        </>
+      }
+      footer={
+        <div className="font-mono">
+          <div className="flex items-center gap-2">
+            <span>
+              効果{' '}
+              <strong className={isDebuff ? 'text-[#7b2894] font-black' : 'text-[#3c8604] font-black'}>
+                +{isSkillTest ? scoreGain : effectiveGrade}
+              </strong>{' '}
+              pt
+            </span>
+            <span className="text-[#9e9aa6]">|</span>
+            <span>
+              効率 <strong className="text-[#0369a1] font-bold">{costPerformance}</strong>{' '}
+              {isSkillTest ? 'score/SP' : 'pt/SP'}
+            </span>
           </div>
-
-          <div className="border-t border-[#5b4333]/15 mt-0.5 pt-0.5 text-[11px] text-[#7a6352] font-mono">
-            <div className="flex items-center gap-2.5">
-              <span>
-                効果 <strong className="text-[#3c8604] font-black">+{isSkillTest ? scoreGain : effectiveGrade}</strong> pt
-              </span>
-              <span className="text-[#9e9aa6]">|</span>
-              <span>
-                効率 <strong className="text-[#0369a1] font-bold">{costPerformance}</strong>{' '}
-                {isSkillTest ? 'score/SP' : 'pt/SP'}
-              </span>
+          {isSkillTest && (
+            <div className="text-[10px] text-[#8b6a52] mt-0.5">
+              評価点 +{effectiveGrade} / ボーナス +{bonusPoints}
             </div>
-            {isSkillTest && (
-              <div className="text-[10px] text-[#7f6958] mt-0.5">
-                評価点 +{effectiveGrade} / ボーナス +{bonusPoints}
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      </div>
+      }
+      rightSlot={
+        <>
+          <span className="uma-sp-pill font-mono tabular-nums" title={`必要SP: ${effectiveCost}`}>
+            {effectiveCost}
+          </span>
 
-      {/* 右: 実機準拠 [SP数値] + [+]緑ボタン + ロック/除外 */}
-      <div className="flex items-center gap-1 shrink-0">
-        <span
-          className="uma-sp-box px-2 py-0.5 min-w-[42px] text-center font-mono text-xs font-black text-[#5b4333] tabular-nums"
-          title={`必要SP: ${effectiveCost}`}
-        >
-          {effectiveCost}
-        </span>
+          <UmaButton
+            variant="plus"
+            onClick={() => onApplySkill(skill.id)}
+            title="このスキルを獲得済にする"
+          />
 
-        <button
-          onClick={() => onApplySkill(skill.id)}
-          className="uma-btn-green w-7 h-7 flex items-center justify-center shrink-0"
-          title="このスキルを獲得済にする"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-        </button>
+          <button
+            type="button"
+            onClick={() => onToggleLock(skill.id)}
+            className={`p-1 rounded-md border transition cursor-pointer ${
+              skill.isLocked
+                ? 'bg-[#e0f2fe] text-[#0369a1] border-[#38bdf8]'
+                : 'bg-white/85 text-[#8b6a52] border-[#c6c3cc] hover:text-[#794016]'
+            }`}
+            title={skill.isLocked ? 'ロック解除' : '必須取得にロック'}
+          >
+            <Lock className="w-3 h-3" />
+          </button>
 
-        <button
-          onClick={() => onToggleLock(skill.id)}
-          className={`p-1 rounded border transition ${
-            skill.isLocked
-              ? 'bg-[#e0f2fe] text-[#0369a1] border-[#38bdf8]'
-              : 'bg-white/80 text-[#866d59] border-[#c6c3cc] hover:text-[#5b4333]'
-          }`}
-          title={skill.isLocked ? 'ロック解除' : '必須取得にロック'}
-        >
-          <Lock className="w-3 h-3" />
-        </button>
-
-        <button
-          onClick={() => onToggleExclude(skill.id)}
-          className={`p-1 rounded border transition ${
-            skill.isExcluded
-              ? 'bg-[#ffe4e6] text-[#be123c] border-[#fb7185]'
-              : 'bg-white/80 text-[#866d59] border-[#c6c3cc] hover:text-[#5b4333]'
-          }`}
-          title="このスキルを除外"
-        >
-          <Ban className="w-3 h-3" />
-        </button>
-      </div>
-    </div>
+          <button
+            type="button"
+            onClick={() => onToggleExclude(skill.id)}
+            className={`p-1 rounded-md border transition cursor-pointer ${
+              skill.isExcluded
+                ? 'bg-[#ffe4e6] text-[#be123c] border-[#fb7185]'
+                : 'bg-white/85 text-[#8b6a52] border-[#c6c3cc] hover:text-[#794016]'
+            }`}
+            title="このスキルを除外"
+          >
+            <Ban className="w-3 h-3" />
+          </button>
+        </>
+      }
+    />
   );
 }
 
 function EvolutionRow({ evo }: { evo: EvolutionRecommendation }) {
   const displayDelta = evo.scoreDelta;
+  const isAvailable = evo.canEvolve;
+
   return (
-    <div
-      className={`px-2 py-1.5 rounded-md border text-xs flex items-center justify-between gap-2 ${
-        evo.canEvolve
-          ? 'bg-[#fff3f8] border-[#f472b6]'
-          : 'bg-white border-[#d6d3dc] text-[#7f6958]'
-      }`}
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <span
-          className={`w-5 h-5 rounded flex items-center justify-center font-black text-[10px] shrink-0 border ${
-            evo.canEvolve
-              ? 'bg-[#e4418d] text-white border-[#b52468]'
-              : 'bg-[#e9e7ef] text-[#7f6958] border-[#c6c3cc]'
-          }`}
-        >
-          進
-        </span>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-1 flex-wrap">
-            <span className="font-bold text-[#5b4333] truncate">{evo.slotName}</span>
-            <ChevronRight className="w-3 h-3 text-[#9e9aa6] shrink-0" />
-            <span className="font-bold text-[#7a4b63] truncate">
-              {evo.evolvedSkill ? evo.evolvedSkill.name : evo.baseSkillName}
-            </span>
+    <UmaSkillCard
+      tier={isAvailable ? 'evolved' : 'white'}
+      grayedOut={!isAvailable}
+      iconLabel="進"
+      header={
+        <>
+          <span className="uma-skill-name truncate">{evo.slotName}</span>
+          <ChevronRight
+            className={`w-3 h-3 shrink-0 ${isAvailable ? 'text-[#c44d8a]' : 'text-[#8e8896]'}`}
+          />
+          <span
+            className={`font-black truncate ${
+              isAvailable ? 'text-[#8c1d58]' : 'text-[#6b6673]'
+            }`}
+          >
+            {evo.evolvedSkill ? evo.evolvedSkill.name : evo.baseSkillName}
+          </span>
+          {isAvailable && <UmaBadge variant="evoReady">進化条件達成</UmaBadge>}
+        </>
+      }
+      footer={
+        evo.recommendationNote ? (
+          <div className="text-[10px] truncate" title={evo.recommendationNote}>
+            {evo.recommendationNote}
           </div>
-          {evo.recommendationNote && (
-            <div
-              className="text-[10px] text-[#7f6958] truncate"
-              title={evo.recommendationNote}
-            >
-              {evo.recommendationNote}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {evo.canEvolve && evo.evolvedSkill && displayDelta !== undefined ? (
-        <span className="font-mono text-[11px] font-black text-[#be185d] bg-white px-1.5 py-0.5 rounded border border-[#f9a8d4] shrink-0">
-          +{displayDelta} pt
-        </span>
-      ) : (
-        <AlertCircle className="w-3.5 h-3.5 text-[#9e9aa6] shrink-0" />
-      )}
-    </div>
+        ) : undefined
+      }
+      rightSlot={
+        isAvailable && evo.evolvedSkill && displayDelta !== undefined ? (
+          <span className="uma-sp-pill font-mono text-[11px] text-[#be185d] border-[#ff8ec6] bg-white shrink-0 tabular-nums">
+            +{displayDelta} pt
+          </span>
+        ) : (
+          <AlertCircle className="w-3.5 h-3.5 text-[#8e8896] shrink-0" />
+        )
+      }
+    />
   );
 }
 
@@ -192,7 +183,7 @@ export function OptimizationPanel({
   onToggleLock,
   onToggleExclude,
 }: OptimizationPanelProps) {
-  const [sortBy, setSortBy] = useState<'order' | 'costPerformance'>('order');
+  const [sortBy, setSortBy] = useState<SortKey>('order');
 
   const sortedRecommendedSkills = useMemo(() => {
     if (!solverResult) return [];
@@ -205,9 +196,12 @@ export function OptimizationPanel({
 
   if (!solverResult) {
     return (
-      <div className="uma-window p-6 flex items-center justify-center text-[#7f6958] h-full min-h-[260px]">
+      <UmaWindow
+        className="h-full min-h-[260px]"
+        bodyClassName="p-6 h-full flex items-center justify-center text-[#8b6a52]"
+      >
         <p className="text-xs font-bold">スキルまたはウィンドウを検出すると推奨が表示されます</p>
-      </div>
+      </UmaWindow>
     );
   }
 
@@ -226,26 +220,27 @@ export function OptimizationPanel({
   const recommendedScoreGain =
     solverResult.totalAdditionalScore ??
     recommendedSkills.reduce((acc, r) => acc + (r.scoreGain ?? 0), 0);
-  const gaugePercent = Math.min(100, availableSp > 0 ? (spentSp / availableSp) * 100 : 0);
+  const gaugePercent = availableSp > 0 ? (spentSp / availableSp) * 100 : 0;
 
   return (
     <div className="flex flex-col gap-2.5 h-full min-h-0">
       {/* 1. 評価点・SP集計サマリー */}
-      <section className="uma-window overflow-hidden shrink-0">
-        <div className="uma-bar px-3 py-1 flex items-center justify-between">
-          <span className="font-extrabold text-xs">最適化シミュレーション</span>
-        </div>
-
-        <div className="p-2.5 bg-white">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+      <UmaWindow
+        barVariant="sub"
+        title="最適化シミュレーション"
+        className="shrink-0"
+        bodyClassName="p-2.5 space-y-2"
+      >
+        <div className="p-2.5 bg-white rounded-lg border border-[#d6d3dc] space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] font-bold text-[#7f6958] block">
+              <span className="text-[11px] font-bold text-[#8b6a52] block">
                 {isSkillTest ? '到達想定スキル技能点' : '到達想定スキル評価点'}
               </span>
               <div className="flex items-baseline gap-2">
                 <AnimatedNumber
                   value={isSkillTest ? scoreTotal : maxGradeValue}
-                  className="text-2xl font-black text-[#5b4333] font-mono tracking-tight tabular-nums"
+                  className="text-2xl font-black text-[#794016] font-mono tracking-tight tabular-nums"
                 />
                 <span className="text-xs font-black text-[#3c8604] font-mono tabular-nums">
                   (+<AnimatedNumber value={isSkillTest ? recommendedScoreGain : totalAdditionalGrade} /> pt)
@@ -254,9 +249,9 @@ export function OptimizationPanel({
             </div>
 
             <div className="text-right font-mono tabular-nums">
-              <span className="text-[10px] font-bold text-[#7f6958] block">SP消費状況</span>
-              <div className="text-sm font-black text-[#5b4333]">
-                <span className={solverResult.isOverBudget ? 'text-[#be123c]' : 'text-[#d96200]'}>
+              <span className="text-[10px] font-bold text-[#8b6a52] block">SP消費状況</span>
+              <div className="text-sm font-black text-[#794016]">
+                <span className={solverResult.isOverBudget ? 'text-[#be123c]' : 'text-[#ff911c]'}>
                   {spentSp}
                 </span>
                 <span className="text-[#9e9aa6] mx-0.5">/</span>
@@ -274,49 +269,33 @@ export function OptimizationPanel({
             </div>
           </div>
 
-          <div className="w-full bg-[#e9e7ef] h-2 rounded-full overflow-hidden border border-[#c6c3cc]">
-            <div
-              className="uma-gauge-fill h-full transition-all duration-300"
-              style={{ width: `${gaugePercent}%` }}
-            />
-          </div>
+          <UmaGauge percent={gaugePercent} />
         </div>
-      </section>
+      </UmaWindow>
 
       {/* 2. 取得推奨スキル一覧 */}
-      <section className="uma-window overflow-hidden flex-1 flex flex-col min-h-0">
-        <div className="uma-bar px-3 py-1 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold truncate">
+      <UmaWindow
+        barVariant="sub"
+        title={
+          <h3 className="text-xs font-black truncate">
             取得推奨スキル ({recommendedSkills.length}件)
           </h3>
-
-          <div className="flex items-center gap-1 bg-white/90 p-0.5 rounded text-[10px] shrink-0 z-10">
-            <button
-              onClick={() => setSortBy('order')}
-              className={`px-2 py-0.5 rounded font-bold transition ${
-                sortBy === 'order'
-                  ? 'bg-[#56b308] text-white'
-                  : 'text-[#6b5342] hover:text-[#5b4333]'
-              }`}
-            >
-              認識順
-            </button>
-            <button
-              onClick={() => setSortBy('costPerformance')}
-              className={`px-2 py-0.5 rounded font-bold transition ${
-                sortBy === 'costPerformance'
-                  ? 'bg-[#56b308] text-white'
-                  : 'text-[#6b5342] hover:text-[#5b4333]'
-              }`}
-            >
-              コスパ順
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-y-auto flex-1 p-2 space-y-1.5 min-h-[160px] bg-[#f4f3f1]">
+        }
+        rightSlot={
+          <UmaTabs
+            variant="compact"
+            options={SORT_OPTIONS}
+            value={sortBy}
+            onChange={setSortBy}
+            ariaLabel="推奨スキルの並び順"
+          />
+        }
+        className="flex-1 flex flex-col min-h-0"
+        bodyClassName="p-2.5 flex-1 flex flex-col gap-2 min-h-0"
+      >
+        <div className="overflow-y-auto flex-1 space-y-2 min-h-[160px] pr-0.5">
           {sortedRecommendedSkills.length === 0 ? (
-            <div className="flex items-center justify-center h-28 text-xs font-bold text-[#7f6958] bg-white rounded border border-[#d6d3dc]">
+            <div className="flex items-center justify-center h-28 text-xs font-bold text-[#8b6a52] bg-white rounded-lg border border-[#d6d3dc]">
               取得可能な推奨スキルはありません
             </div>
           ) : (
@@ -332,22 +311,23 @@ export function OptimizationPanel({
             ))
           )}
         </div>
-      </section>
+      </UmaWindow>
 
       {/* 3. 推奨進化スキル選択 */}
-      <section className="uma-window overflow-hidden shrink-0">
-        <h3 className="uma-bar-pink px-3 py-1 text-xs font-extrabold">
-          推奨進化スキル選択
-        </h3>
-
-        <div className="p-2 space-y-1.5 bg-[#f4f3f1]">
+      <UmaWindow
+        barVariant="pinkSub"
+        title={<h3 className="text-xs font-black">推奨進化スキル選択</h3>}
+        className="shrink-0"
+        bodyClassName="p-2.5 space-y-2"
+      >
+        <div className="space-y-2">
           {solverResult.hasUnverifiedEvoConditions && (
             <div className="text-[10px] font-bold text-[#92400e] bg-[#fffbeb] border border-[#fcd34d] rounded px-2 py-1">
               白スキル未スキャンのため、一部の進化条件（スキル所持数）を仮達成として試算中です。
             </div>
           )}
           {evolutionRecommendations.length === 0 ? (
-            <div className="text-xs font-bold text-[#7f6958] bg-white rounded border border-[#d6d3dc] px-2.5 py-2">
+            <div className="text-xs font-bold text-[#8b6a52] bg-white rounded-lg border border-[#d6d3dc] px-2.5 py-2">
               育成ウマ娘またはシナリオを選択すると進化推奨が表示されます
             </div>
           ) : (
@@ -356,7 +336,7 @@ export function OptimizationPanel({
             ))
           )}
         </div>
-      </section>
+      </UmaWindow>
     </div>
   );
 }

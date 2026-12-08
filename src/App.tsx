@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { UmaButton } from './components/ui/index.ts';
 import { HeaderBar } from './components/HeaderBar.tsx';
 import { ConditionPanel } from './components/ConditionPanel.tsx';
 import { OptimizationPanel } from './components/OptimizationPanel.tsx';
@@ -469,7 +470,7 @@ function App() {
 
   // 1. ヘッダー操作バー (タイトルなし)
   return (
-    <div className="flex flex-col min-h-screen lg:h-screen text-[#5b4333]">
+    <div className="flex flex-col min-h-screen lg:h-screen text-[#794016]">
       {/* 1. ヘッダー操作バー (タイトルなし) */}
       <HeaderBar
         captureSource={captureSource}
@@ -491,12 +492,9 @@ function App() {
             <span>ウィンドウ共有エラー:</span>
             <span>{errorMessage}</span>
           </div>
-          <button
-            onClick={() => setErrorMessage(null)}
-            className="uma-btn px-2 py-0.5 text-xs font-bold"
-          >
+          <UmaButton variant="white" size="xs" className="px-2.5 text-xs" onClick={() => setErrorMessage(null)}>
             閉じる
-          </button>
+          </UmaButton>
         </div>
       )}
 

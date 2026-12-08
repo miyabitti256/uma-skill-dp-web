@@ -6,7 +6,7 @@ import {
   ChangelogEntry,
   DataChangeDetails,
 } from '../types/changelog.ts';
-import { UmaModal } from './UmaModal.tsx';
+import { UmaBadge, UmaBadgeTone, UmaModal, UmaTabs, UmaTabOption } from './ui/index.ts';
 
 interface ChangelogModalProps {
   isOpen: boolean;
@@ -15,36 +15,21 @@ interface ChangelogModalProps {
 
 type FilterTab = 'all' | ChangelogCategory;
 
-const FILTER_TABS: ReadonlyArray<{ id: FilterTab; label: string }> = [
-  { id: 'all', label: 'すべて' },
-  { id: 'data', label: 'ウマ娘・スキル' },
-  { id: 'app', label: '機能・修正' },
+const FILTER_TABS: ReadonlyArray<UmaTabOption<FilterTab>> = [
+  { value: 'all', label: 'すべて' },
+  { value: 'data', label: 'ウマ娘・スキル' },
+  { value: 'app', label: '機能・修正' },
 ];
 
-const CATEGORY_BADGE: Record<ChangelogCategory, { label: string; classes: string }> = {
-  data: {
-    label: 'データ更新',
-    classes: 'bg-[#f1fbe8] text-[#3c8604] border-[#76c30f]',
-  },
-  app: {
-    label: 'アプリ更新',
-    classes: 'bg-[#edf7ff] text-[#0369a1] border-[#60a5fa]',
-  },
+const CATEGORY_BADGE: Record<ChangelogCategory, { label: string; tone: UmaBadgeTone }> = {
+  data: { label: 'データ更新', tone: 'green' },
+  app: { label: 'アプリ更新', tone: 'blue' },
 };
 
-const ITEM_KIND_BADGE: Record<AppChangeItem['kind'], { label: string; classes: string }> = {
-  feat: {
-    label: '機能',
-    classes: 'bg-[#f1fbe8] text-[#3c8604] border-[#76c30f]',
-  },
-  fix: {
-    label: '修正',
-    classes: 'bg-[#fdf2f8] text-[#be185d] border-[#f472b6]',
-  },
-  improve: {
-    label: '改善',
-    classes: 'bg-[#fffbeb] text-[#b45309] border-[#f59e0b]',
-  },
+const ITEM_KIND_BADGE: Record<AppChangeItem['kind'], { label: string; tone: UmaBadgeTone }> = {
+  feat: { label: '機能', tone: 'green' },
+  fix: { label: '修正', tone: 'pink' },
+  improve: { label: '改善', tone: 'amber' },
 };
 
 const DATA_DETAIL_SECTIONS: ReadonlyArray<{
@@ -83,31 +68,14 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
       titleId="changelog-modal-title"
       maxWidthClass="max-w-2xl"
     >
-      <div
+      <UmaTabs
         role="tablist"
-        aria-label="更新履歴の種別"
-        className="grid grid-cols-3 gap-1 bg-white border border-[#d6d3dc] rounded-md p-0.5"
-      >
-        {FILTER_TABS.map((tab) => {
-          const isActive = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setFilter(tab.id)}
-              className={`px-2 py-1 rounded text-[11px] font-extrabold transition ${
-                isActive
-                  ? 'bg-[#56b308] text-white'
-                  : 'text-[#5b4333] hover:bg-[#f4f3f1]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+        ariaLabel="更新履歴の種別"
+        options={FILTER_TABS}
+        value={filter}
+        onChange={setFilter}
+        fullWidth
+      />
 
       <div className="max-h-[65vh] overflow-y-auto space-y-2 pr-0.5">
         {filteredEntries.map((entry) => {
@@ -122,23 +90,21 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
               <div className="flex flex-wrap items-center gap-1.5">
                 <time
                   dateTime={entry.date}
-                  className="font-mono font-bold text-[11px] text-[#7a6858] tabular-nums"
+                  className="font-mono font-bold text-[11px] text-[#8b6a52] tabular-nums"
                 >
                   {entry.date}
                 </time>
-                <span
-                  className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold leading-none ${catBadge.classes}`}
-                >
+                <UmaBadge variant="kind" tone={catBadge.tone}>
                   {catBadge.label}
-                </span>
+                </UmaBadge>
               </div>
 
-              <h3 className="font-extrabold text-[13px] text-[#5b4333] leading-snug">
+              <h3 className="font-extrabold text-[13px] text-[#794016] leading-snug">
                 {entry.title}
               </h3>
 
               {entry.summary && (
-                <p className="text-[11px] font-medium text-[#6b5342]">{entry.summary}</p>
+                <p className="text-[11px] font-medium text-[#794016]">{entry.summary}</p>
               )}
 
               {entry.items && entry.items.length > 0 && (
@@ -147,12 +113,10 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
                     const kindBadge = ITEM_KIND_BADGE[item.kind];
                     return (
                       <li key={idx} className="flex items-start gap-1.5 text-[11px] font-medium">
-                        <span
-                          className={`mt-0.5 shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-extrabold leading-none ${kindBadge.classes}`}
-                        >
+                        <UmaBadge variant="kind" tone={kindBadge.tone} className="mt-0.5 shrink-0">
                           {kindBadge.label}
-                        </span>
-                        <span className="text-[#5b4333]">{item.text}</span>
+                        </UmaBadge>
+                        <span className="text-[#794016]">{item.text}</span>
                       </li>
                     );
                   })}
@@ -171,7 +135,7 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
                           {list.map((name) => (
                             <span
                               key={name}
-                              className="inline-block bg-[#f8f7fa] border border-[#d6d3dc] rounded px-1.5 py-0.5 text-[11px] font-medium text-[#5b4333]"
+                              className="inline-block bg-[#f8f7fa] border border-[#d6d3dc] rounded px-1.5 py-0.5 text-[11px] font-medium text-[#794016]"
                             >
                               {name}
                             </span>

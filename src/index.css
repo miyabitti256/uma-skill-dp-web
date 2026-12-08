@@ -2,197 +2,821 @@
 
 :root {
   color-scheme: light;
+  --uma-ink: #794016;
+  --uma-ink-dim: #512b0f;
+  --uma-ink-muted: #8b6a52;
+  --uma-sp-orange: #ff911c;
+  --uma-lip: rgba(98, 93, 126, 0.43);
+  --uma-font: 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-body {
-  margin: 0;
-  font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f6f5f8;
-  color: #5b4333;
+@layer base {
+  body {
+    margin: 0;
+    font-family: var(--uma-font);
+    color: var(--uma-ink);
+    background-color: #f2f3f2;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
-/* ウマ娘実機風の淡いライトグレー＋幾何学ダイヤ背景 */
-.uma-bg-pattern {
-  background-color: #f6f5f8;
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      rgba(155, 150, 165, 0.045) 0px,
-      rgba(155, 150, 165, 0.045) 14px,
-      transparent 14px,
-      transparent 28px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(155, 150, 165, 0.045) 0px,
-      rgba(155, 150, 165, 0.045) 14px,
-      transparent 14px,
-      transparent 28px
+@layer components {
+  /* 淡いラベンダーグレーのローポリ三角ファセット背景 */
+  .uma-bg-pattern {
+    background-color: #f7f5fc;
+    background-size: 480px 600px;
+    background-repeat: repeat;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='600' viewBox='0 0 480 600'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffdff'/%3E%3Cstop offset='1' stop-color='%23f7f5fc'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fcfbff'/%3E%3Cstop offset='1' stop-color='%23f2effa'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23faf9ff'/%3E%3Cstop offset='1' stop-color='%23eeebf7'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' x1='0.2' y1='0' x2='0.8' y2='1'%3E%3Cstop offset='0' stop-color='%23f6f4fc'/%3E%3Cstop offset='1' stop-color='%23eae6f4'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' x1='1' y1='0.2' x2='0' y2='0.8'%3E%3Cstop offset='0' stop-color='%23f4f1fb'/%3E%3Cstop offset='1' stop-color='%23ede9f7'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' x1='0' y1='0.3' x2='1' y2='0.7'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23f5f2fb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='480' height='600' fill='%23f7f5fc'/%3E%3Cpolygon points='-62.3,-62.3 -69.7,67.0 64.2,-121.5' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='-69.7,67.0 64.2,-121.5 127.6,122.1' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='64.2,-121.5 271.7,-65.6 127.6,122.1' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='271.7,-65.6 417.7,-62.3 284.0,31.3' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='271.7,-65.6 127.6,122.1 284.0,31.3' fill='url(%23e)' stroke='url(%23e)' stroke-width='0.6'/%3E%3Cpolygon points='417.7,-62.3 284.0,31.3 410.3,67.0' fill='url(%23a)' stroke='url(%23a)' stroke-width='0.6'/%3E%3Cpolygon points='-69.7,67.0 -111.2,220.3 83.4,186.2' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='-69.7,67.0 127.6,122.1 83.4,186.2' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='127.6,122.1 284.0,31.3 205.5,219.2' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='127.6,122.1 83.4,186.2 205.5,219.2' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='284.0,31.3 410.3,67.0 368.8,220.3' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='284.0,31.3 205.5,219.2 368.8,220.3' fill='url(%23e)' stroke='url(%23e)' stroke-width='0.6'/%3E%3Cpolygon points='-111.2,220.3 -78.6,399.6 26.8,331.5' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='-111.2,220.3 83.4,186.2 26.8,331.5' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='83.4,186.2 205.5,219.2 26.8,331.5' fill='url(%23e)' stroke='url(%23e)' stroke-width='0.6'/%3E%3Cpolygon points='205.5,219.2 368.8,220.3 263.5,366.7' fill='url(%23a)' stroke='url(%23a)' stroke-width='0.6'/%3E%3Cpolygon points='205.5,219.2 26.8,331.5 263.5,366.7' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='368.8,220.3 263.5,366.7 401.4,399.6' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='-78.6,399.6 -62.3,537.7 64.2,478.5' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='-78.6,399.6 26.8,331.5 64.2,478.5' fill='url(%23a)' stroke='url(%23a)' stroke-width='0.6'/%3E%3Cpolygon points='-62.3,537.7 -69.7,667.0 64.2,478.5' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='26.8,331.5 263.5,366.7 64.2,478.5' fill='url(%23e)' stroke='url(%23e)' stroke-width='0.6'/%3E%3Cpolygon points='263.5,366.7 401.4,399.6 271.7,534.4' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='263.5,366.7 64.2,478.5 271.7,534.4' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='401.4,399.6 271.7,534.4 417.7,537.7' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='-69.7,667.0 64.2,478.5 127.6,722.1' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='64.2,478.5 271.7,534.4 127.6,722.1' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='271.7,534.4 417.7,537.7 284.0,631.3' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='271.7,534.4 127.6,722.1 284.0,631.3' fill='url(%23e)' stroke='url(%23e)' stroke-width='0.6'/%3E%3Cpolygon points='417.7,537.7 284.0,631.3 410.3,667.0' fill='url(%23a)' stroke='url(%23a)' stroke-width='0.6'/%3E%3Cpolygon points='417.7,-62.3 410.3,67.0 544.2,-121.5' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='410.3,67.0 544.2,-121.5 607.6,122.1' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='410.3,67.0 368.8,220.3 563.4,186.2' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='410.3,67.0 607.6,122.1 563.4,186.2' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='368.8,220.3 401.4,399.6 506.8,331.5' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='368.8,220.3 563.4,186.2 506.8,331.5' fill='url(%23c)' stroke='url(%23c)' stroke-width='0.6'/%3E%3Cpolygon points='401.4,399.6 417.7,537.7 544.2,478.5' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3Cpolygon points='401.4,399.6 506.8,331.5 544.2,478.5' fill='url(%23a)' stroke='url(%23a)' stroke-width='0.6'/%3E%3Cpolygon points='417.7,537.7 410.3,667.0 544.2,478.5' fill='url(%23f)' stroke='url(%23f)' stroke-width='0.6'/%3E%3Cpolygon points='410.3,667.0 544.2,478.5 607.6,722.1' fill='url(%23b)' stroke='url(%23b)' stroke-width='0.6'/%3E%3C/svg%3E");
+  }
+
+  /* トップヘッダーバー（操作バーは格子なし） */
+  .uma-header-bar {
+    background: linear-gradient(180deg, #94d708 0%, #84cf08 42%, #7bcb0a 64%, #6bc20b 100%);
+    border-top: 2px solid #b5ef21;
+    border-bottom: 2px solid #599c08;
+    box-shadow: 0 3px 0 rgba(98, 93, 126, 0.24), 0 4px 10px rgba(57, 105, 0, 0.18);
+  }
+
+  /* 中央揃えの大見出し・モーダルタイトル専用（左側ひし形ハーフトーン格子） */
+  .uma-dialog-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 44px;
+    background: linear-gradient(180deg, #b5ef21 0%, #b5ef21 2.2%, #94d708 2.2%, #8ed408 20%, #81cd08 48%, #73c408 78%, #6bc20b 94%, #70c512 98%, #73c718 100%);
+    border-bottom: 1px solid #70c512;
+    box-shadow: inset 2px 0 0 #8cd318, 0 3px 0 rgba(148, 150, 148, 0.38);
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    text-shadow: 0 1.5px 1px rgba(45, 92, 4, 0.72);
+    overflow: hidden;
+  }
+
+  .uma-dialog-bar::before {
+    content: '';
+    position: absolute;
+    inset: 2px auto 2px 2px;
+    width: 240px;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: auto 100%;
+    background-position: left center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 88'%3E%3Cdefs%3E%3ClinearGradient id='gL' x1='0' y1='0.6' x2='1' y2='0.4'%3E%3Cstop offset='0' stop-color='%238ed808' stop-opacity='0.42'/%3E%3Cstop offset='0.52' stop-color='%2384d308' stop-opacity='0.24'/%3E%3Cstop offset='0.84' stop-color='%2384d308' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='16' width='215' height='72' fill='url(%23gL)'/%3E%3Cg fill='%2363ba00'%3E%3Cpolygon points='1,6 17,22 1,38 -15,22'/%3E%3Cpolygon points='1,50 17,66 1,82 -15,66'/%3E%3Cpolygon points='19,-18.5 37.5,0 19,18.5 0.5,0'/%3E%3Cpolygon points='19,25.5 37.5,44 19,62.5 0.5,44'/%3E%3Cpolygon points='19,69.5 37.5,88 19,106.5 0.5,88'/%3E%3Cpolygon points='38.5,6.5 54,22 38.5,37.5 23,22'/%3E%3Cpolygon points='38.5,50.5 54,66 38.5,81.5 23,66'/%3E%3Cpolygon points='56.5,-14.5 71,0 56.5,14.5 42,0'/%3E%3Cpolygon points='56.5,29.5 71,44 56.5,58.5 42,44'/%3E%3Cpolygon points='56.5,73.5 71,88 56.5,102.5 42,88'/%3E%3Cpolygon points='75,9.5 87.5,22 75,34.5 62.5,22'/%3E%3Cpolygon points='75,53.5 87.5,66 75,78.5 62.5,66'/%3E%3Cpolygon points='92,-12 104,0 92,12 80,0'/%3E%3Cpolygon points='92,32 104,44 92,56 80,44'/%3E%3Cpolygon points='92,76 104,88 92,100 80,88'/%3E%3Cpolygon points='111,12.5 120.5,22 111,31.5 101.5,22'/%3E%3Cpolygon points='111,56.5 120.5,66 111,75.5 101.5,66'/%3E%3Cpolygon points='128,-9 137,0 128,9 119,0'/%3E%3Cpolygon points='128,35 137,44 128,53 119,44'/%3E%3Cpolygon points='128,79 137,88 128,97 119,88'/%3E%3Cpolygon points='146,15.5 152.5,22 146,28.5 139.5,22'/%3E%3Cpolygon points='146,59.5 152.5,66 146,72.5 139.5,66'/%3E%3Cpolygon points='163.5,-6.2 169.7,0 163.5,6.2 157.3,0'/%3E%3Cpolygon points='163.5,37.8 169.7,44 163.5,50.2 157.3,44'/%3E%3Cpolygon points='163.5,81.8 169.7,88 163.5,94.2 157.3,88'/%3E%3Cpolygon points='182.5,17.5 187,22 182.5,26.5 178,22'/%3E%3Cpolygon points='182.5,61.5 187,66 182.5,70.5 178,66'/%3E%3Cpolygon points='200,-4 204,0 200,4 196,0'/%3E%3Cpolygon points='200,40 204,44 200,48 196,44'/%3E%3Cpolygon points='200,84 204,88 200,92 196,88'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  .uma-dialog-bar > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* モーダル右上丸型クローズボタン（白光沢＋斜めハイライト＋立体赤×）
+     Why inset auto margin: translateY によるサブピクセルのホバー時ガタつきを防ぐため */
+  .uma-dialog-bar > .uma-btn-close,
+  .uma-btn-close {
+    position: absolute;
+    right: 8px;
+    top: 0;
+    bottom: 0;
+    margin: auto 0;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1.5px solid #635d7b;
+    background: linear-gradient(132deg, #ffffff 0%, #f9f9fc 42%, #f4f4f7 53%, #e9e7ee 54.5%, #ececf1 100%);
+    box-shadow:
+      inset 0 0 0 1.5px #fffbff,
+      0 2px 0 rgba(98, 93, 126, 0.52),
+      0 3px 4px rgba(45, 92, 0, 0.25);
+    cursor: pointer;
+    transform: none;
+    transition: box-shadow 0.08s ease;
+  }
+  .uma-btn-close:hover {
+    filter: brightness(1.03);
+  }
+  .uma-btn-close:active {
+    transform: translateY(1.5px);
+    box-shadow:
+      inset 0 0 0 1.5px #fffbff,
+      0 0.5px 0 rgba(98, 93, 126, 0.52);
+  }
+
+  /* 左揃えセクション見出し専用（左格子なし・右端斜めカット & // ストライプ）
+     Why clip-path on ::before: 右端の // 装飾で右寄せ操作ボタンやバッジが欠けるのを防ぐため */
+  .uma-bar-sub {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 40px 5px 12px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 1px rgba(45, 92, 4, 0.55);
+    isolation: isolate;
+  }
+
+  .uma-bar-sub::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: 7px 0 0 0;
+    background: linear-gradient(90deg, #79d823 0%, #73cb18 100%);
+    -webkit-clip-path: polygon(
+      0 0,
+      calc(100% - 21px) 0,
+      calc(100% - 31px) 100%,
+      0 100%,
+      0 0,
+      calc(100% - 17px) 0,
+      calc(100% - 12px) 0,
+      calc(100% - 22px) 100%,
+      calc(100% - 27px) 100%,
+      calc(100% - 17px) 0,
+      calc(100% - 7px) 0,
+      calc(100% - 1px) 0,
+      calc(100% - 11px) 100%,
+      calc(100% - 17px) 100%,
+      calc(100% - 7px) 0
     );
-}
+    clip-path: polygon(
+      0 0,
+      calc(100% - 21px) 0,
+      calc(100% - 31px) 100%,
+      0 100%,
+      0 0,
+      calc(100% - 17px) 0,
+      calc(100% - 12px) 0,
+      calc(100% - 22px) 100%,
+      calc(100% - 27px) 100%,
+      calc(100% - 17px) 0,
+      calc(100% - 7px) 0,
+      calc(100% - 1px) 0,
+      calc(100% - 11px) 100%,
+      calc(100% - 17px) 100%,
+      calc(100% - 7px) 0
+    );
+  }
 
-/* 実機上部バー準拠の芝グリーンバー */
-.uma-header-bar {
-  background: linear-gradient(180deg, #a5dc4a 0%, #7aca08 100%);
-  border-bottom: 2px solid #4e9606;
-  box-shadow: 0 2px 6px rgba(60, 110, 10, 0.18);
-}
+  .uma-bar-sub > * {
+    position: relative;
+    z-index: 1;
+  }
 
-/* 実機「編成情報 / ウマ娘詳細」の横幅いっぱい緑セクションバー */
-.uma-bar {
-  background: linear-gradient(180deg, #9ed930 0%, #76c30f 100%);
-  border-bottom: 1.5px solid #599c08;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(45, 92, 4, 0.65);
-}
+  .uma-bar-pink-sub {
+    text-shadow: 0 1px 1px rgba(140, 18, 68, 0.55);
+  }
 
-.uma-bar-pink {
-  background: linear-gradient(180deg, #ff81bc 0%, #e4418d 100%);
-  border-bottom: 1.5px solid #b52468;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(120, 12, 60, 0.65);
-}
+  .uma-bar-pink-sub::before {
+    background: linear-gradient(90deg, #ff5aad 0%, #f74d86 100%);
+  }
 
-/* 実機ウィンドウ枠 */
-.uma-window {
-  background-color: #f4f3f1;
-  border: 1.5px solid #c6c3cc;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(70, 58, 50, 0.08);
-}
+  /* ウィンドウ枠 */
+  .uma-window {
+    background: #ffffff;
+    border: 3px solid #dedfde;
+    border-radius: 14px;
+    box-shadow: 0 4px 0 var(--uma-lip), 0 6px 16px rgba(70, 58, 82, 0.08);
+    overflow: hidden;
+  }
 
-/* 実機 / U-tools 準拠の立体ボタン */
-.uma-btn {
-  background: linear-gradient(180deg, #ffffff 0%, #f2f0f5 76%, #e4e0e9 100%);
-  border: 1px solid #9e9aa6;
-  border-radius: 7px;
-  box-shadow: 0 2px 0 #b4b0bc;
-  color: #5b4333;
-  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.08s ease;
-}
-.uma-btn:hover {
-  filter: brightness(1.02);
-}
-.uma-btn:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 0.5px 0 #b4b0bc;
-}
+  .uma-window-body {
+    background: #f9f9f9;
+  }
 
-.uma-btn-green {
-  background: linear-gradient(180deg, #b5f03c 0%, #7ad314 54%, #56b308 100%);
-  border: 1px solid #3c8604;
-  border-radius: 7px;
-  box-shadow: 0 2px 0 #3a7c05;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(42, 92, 4, 0.78);
-  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.08s ease;
-}
-.uma-btn-green:hover {
-  filter: brightness(1.04);
-}
-.uma-btn-green:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 0.5px 0 #3a7c05;
-}
+  /* 3D 光沢ボタン（逆勾配シェブロン + 4辺内側ベベル） */
+  .uma-btn-3d {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: inherit;
+    font-weight: 900;
+    cursor: pointer;
+    user-select: none;
+    overflow: hidden;
+    border-style: solid;
+    border-width: 2px 3px 4px 3px;
+    box-shadow: 0 3px 0 var(--uma-lip);
+    isolation: isolate;
+    transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.08s ease;
+  }
 
-.uma-btn-pink {
-  background: linear-gradient(180deg, #ff8ac4 0%, #f04894 55%, #d62d7a 100%);
-  border: 1px solid #a81c5c;
-  border-radius: 7px;
-  box-shadow: 0 2px 0 #961852;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(120, 12, 60, 0.7);
-  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.08s ease;
-}
-.uma-btn-pink:hover {
-  filter: brightness(1.04);
-}
-.uma-btn-pink:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 0.5px 0 #961852;
-}
+  .uma-btn-3d::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    filter: blur(1px);
+    -webkit-clip-path: polygon(45% 0, 100% 0, 100% 100%, 30% 100%, 57% 42%);
+    clip-path: polygon(45% 0, 100% 0, 100% 100%, 30% 100%, 57% 42%);
+  }
 
-/* スキルカード（実機 052727.png / 052736.png 再現） */
-.uma-skill-card {
-  border-radius: 7px;
-  border: 1.5px solid #bdbac6;
-  box-shadow: 0 2px 0 rgba(110, 102, 120, 0.16);
-}
+  .uma-btn-3d::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 2;
+  }
 
-.uma-skill-white {
-  background: linear-gradient(180deg, #ffffff 0%, #f6f5f9 68%, #e9e7ef 100%);
-  border-color: #bcb9c6;
-}
+  .uma-btn-3d > * {
+    position: relative;
+    z-index: 3;
+  }
 
-.uma-skill-gold {
-  background: linear-gradient(180deg, #fff6c2 0%, #ffe06c 52%, #f4b732 100%);
-  border-color: #c98d18;
-}
+  .uma-btn-3d:hover {
+    filter: brightness(1.03);
+  }
 
-.uma-skill-rainbow {
-  background: linear-gradient(
-    110deg,
-    #c6e6ea 0%,
-    #c7d1ef 48%,
-    #e9c5ea 100%
-  );
-  border-color: #9a8fb2;
-}
+  .uma-btn-3d:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--uma-lip);
+  }
 
-.uma-skill-acquired {
-  background: linear-gradient(180deg, #f1fbe8 0%, #ddf4c9 100%);
-  border-color: #77c239;
-}
+  .uma-btn-white {
+    color: var(--uma-ink);
+    border-color: #635d7b;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 8%, #fcfbff 25%, #f7f3f7 45%, #efedf4 62%, #e7dfe7 92%, #f7f3f7 100%);
+  }
+  .uma-btn-white::before {
+    box-shadow: inset 0 2px 0 #ffffff, inset 2px 0 0 #ffffff, inset -2px 0 0 #ffffff, inset 0 -2px 0 #f7f3f7;
+  }
+  .uma-btn-white::after {
+    background: linear-gradient(142deg, #e2e1e8 24%, #e9e8ef 48%, #f4f3f7 78%, #ffffff 96%);
+  }
 
-/* 実機SP数値凹みボックス */
-.uma-sp-box {
-  background: #f8f7fa;
-  border: 1px solid #c3c0cb;
-  border-radius: 5px;
-  box-shadow: inset 0 1px 2px rgba(60, 50, 70, 0.1);
-}
+  .uma-btn-green {
+    color: #ffffff;
+    text-shadow: 0 1.5px 1px rgba(45, 92, 0, 0.85);
+    border-color: #396900;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #a4df05 8%, #96d808 32%, #84cf08 50%, #73c708 72%, #63ba08 92%, #84cf18 100%);
+  }
+  .uma-btn-green::before {
+    box-shadow: inset 0 2px 0 #a5e718, inset 2px 0 0 #94df21, inset -2px 0 0 #b5f318, inset 0 -2px 0 #84cf18;
+  }
+  .uma-btn-green::after {
+    background: linear-gradient(142deg, #68b800 24%, #73bf00 46%, #84ca02 66%, #9fdc08 86%, #b5f318 98%);
+  }
 
-/* スキルカード左端のアイコン枠 */
-.uma-icon-frame-white {
-  background: linear-gradient(180deg, #a7e43c 0%, #6ac210 100%);
-  border: 1.5px solid #488e07;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(38, 82, 3, 0.7);
-}
+  .uma-btn-pink {
+    color: #ffffff;
+    text-shadow: 0 1.5px 1px rgba(145, 18, 68, 0.8);
+    border-color: #c6306b;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ff71a5 8%, #ff699c 32%, #ff6194 52%, #f7498c 92%, #ff659c 100%);
+  }
+  .uma-btn-pink::before {
+    box-shadow: inset 0 2px 0 #ff82b5, inset 2px 0 0 #ff75ad, inset -2px 0 0 #ff86b5, inset 0 -2px 0 #ff659c;
+  }
+  .uma-btn-pink::after {
+    background: linear-gradient(142deg, #f74e86 24%, #f7568c 48%, #ff6399 74%, #ff71a5 96%);
+  }
 
-.uma-icon-frame-gold {
-  background: linear-gradient(180deg, #ffe76e 0%, #e59c12 100%);
-  border: 1.5px solid #a96d04;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(115, 68, 0, 0.75);
-}
+  .uma-pill {
+    border-radius: 9999px;
+  }
+  .uma-pill::after {
+    -webkit-clip-path: polygon(45% 0, 100% 0, 100% 100%, 34% 100%, 56% 54%);
+    clip-path: polygon(45% 0, 100% 0, 100% 100%, 34% 100%, 56% 54%);
+  }
 
-.uma-icon-frame-rainbow {
-  background: linear-gradient(135deg, #f472b6 0%, #818cf8 50%, #34d399 100%);
-  border: 1.5px solid #7c58a6;
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(60, 35, 90, 0.75);
-}
+  /* 丸 [+] / 角丸 [+] ボタン */
+  .uma-btn-plus-circle {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border-style: solid;
+    border-width: 2px 2.5px 3.5px 2.5px;
+    border-color: #396d08;
+    background: radial-gradient(circle at 50% 44%, #dffca6 0%, #9cdb08 40%, #73ba08 74%, #84cf08 100%);
+    box-shadow: inset 0 2px 0 #b5f318, inset 2px 0 0 #9ce721, inset -2px 0 0 #a5e718, inset 0 -2px 0 #94df18, 0 2px 0 var(--uma-lip);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .uma-btn-plus-circle svg {
+    margin-top: -0.5px;
+    filter: drop-shadow(0 0 1px rgba(57, 105, 0, 0.85));
+  }
 
-/* 芝ゲージ */
-.uma-gauge-fill {
-  background: linear-gradient(90deg, #86dc20 0%, #64c112 65%, #f4b732 100%);
-  position: relative;
-  overflow: hidden;
-}
+  .uma-btn-plus {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 2px solid #396900;
+    background: linear-gradient(180deg, #a5e718 0%, #81cd08 55%, #68b800 100%);
+    box-shadow: inset 0 2px 0 #c6fa38, 0 2px 0 var(--uma-lip);
+    color: #ffffff;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .uma-btn-plus:hover,
+  .uma-btn-plus-circle:hover {
+    filter: brightness(1.05);
+  }
+  .uma-btn-plus:active,
+  .uma-btn-plus-circle:active {
+    transform: translateY(1.5px);
+  }
 
-.uma-gauge-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: repeating-linear-gradient(
-    -55deg,
-    rgba(255, 255, 255, 0.22) 0px,
-    rgba(255, 255, 255, 0.22) 8px,
-    transparent 8px,
-    transparent 16px
-  );
-  animation: uma-stripe-flow 1.4s linear infinite;
+  /* スキルカード全 5 種 + 状態オーバーレイ + 2px 区切り線 + アイコン枠 */
+  .uma-skill-card {
+    position: relative;
+    border-radius: 12px;
+    padding: 7px 9px;
+    border: 2.5px solid transparent;
+    box-shadow: 0 3px 0 var(--uma-lip);
+  }
+
+  .uma-skill-white {
+    background:
+      linear-gradient(90deg, #fff3f7 0%, #f7f0f7 10%, #eaebf7 20%, #e7e7f4 30%, #e2e3f4 40%, #dedef0 50%, #dbd7ef 60%, #d6d3ec 70%, #cec9e4 80%, #c1c0d9 90%, #b5b2c6 100%) padding-box,
+      linear-gradient(90deg, #d6cfe7 0%, #bdbade 50%, #9496bd 100%) border-box;
+  }
+
+  .uma-skill-gold {
+    background:
+      linear-gradient(90deg, #ffffef 0%, #fffbd6 10%, #fff7ba 20%, #ffefa6 30%, #ffe78e 40%, #ffde79 50%, #ffd76a 60%, #ffd160 70%, #ffcc55 80%, #ffc43d 90%, #ffbe29 100%) padding-box,
+      linear-gradient(90deg, #ffdf73 0%, #ffc239 50%, #ffa610 100%) border-box;
+  }
+
+  .uma-skill-rainbow {
+    background:
+      linear-gradient(90deg, #efffd6 0%, #e9fcdb 10%, #d3f9e9 20%, #c0f0f7 30%, #bde7ff 40%, #bdd8ff 50%, #c6cbff 60%, #d8c3ff 70%, #e9befc 80%, #f7bbf1 90%, #ffbae7 100%) padding-box,
+      linear-gradient(90deg, #c6ffc6 0%, #ade1de 20%, #9cbffc 40%, #a79fff 60%, #d692f7 80%, #ff8ade 100%) border-box;
+  }
+
+  .uma-skill-evolved {
+    background:
+      linear-gradient(90deg, #ffecf1 0%, #ffe6ee 12%, #ffdbe9 26%, #ffd3e6 40%, #ffcbe4 54%, #ffc0e1 68%, #ffb2de 82%, #ffa2d7 92%, #ff9ad6 100%) padding-box,
+      linear-gradient(90deg, #ff8ec6 0%, #ff77bd 50%, #ff59ad 100%) border-box;
+  }
+
+  .uma-skill-debuff {
+    background:
+      linear-gradient(90deg, #f7cbff 0%, #efc4ff 10%, #efbcff 20%, #ecb2ff 30%, #e9aaff 40%, #e59eff 50%, #e196ff 60%, #dc8dff 70%, #d885ff 80%, #d67eff 90%, #d679ff 100%) padding-box,
+      linear-gradient(180deg, #c062ef 0%, #ad49e7 50%, #a530de 100%) border-box;
+  }
+
+  .uma-skill-grayed {
+    filter: saturate(0.25) brightness(0.95);
+    opacity: 0.85;
+  }
+  .uma-skill-grayed .uma-skill-name,
+  .uma-skill-grayed .uma-skill-desc {
+    color: #6b6673;
+  }
+
+  .uma-skill-dimmed::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9.5px;
+    background: rgba(48, 42, 68, 0.24);
+    pointer-events: none;
+  }
+  .uma-skill-dimmed > * {
+    position: relative;
+    z-index: 1;
+  }
+  .uma-skill-dimmed .uma-skill-name,
+  .uma-skill-dimmed .uma-skill-desc {
+    color: var(--uma-ink-dim);
+  }
+
+  .uma-skill-divider {
+    height: 2px;
+    margin: 3px 0;
+    border-radius: 1px;
+  }
+  .uma-divider-white {
+    background: #a1a0b5;
+  }
+  .uma-divider-gold {
+    background: #e6a02c;
+  }
+  .uma-divider-rainbow {
+    background: linear-gradient(90deg, #84c7ce 0%, #73bade 28%, #9186de 55%, #c356ac 100%);
+  }
+  .uma-divider-evolved {
+    background: #ff75bd;
+  }
+  .uma-divider-debuff {
+    background: linear-gradient(90deg, #bd61ef 0%, #af49e7 50%, #a530de 100%);
+  }
+
+  /* スキルカード左端アイコン枠 */
+  .uma-icon-frame {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 12px;
+    border: 1.5px solid;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 1.5px 0 rgba(98, 93, 126, 0.25);
+  }
+  .uma-icon-frame-white {
+    background: linear-gradient(180deg, #98ea22 0%, #68c510 55%, #4ea806 100%);
+    border-color: #3f8705;
+    text-shadow: 0 1px 1px rgba(38, 82, 3, 0.7);
+  }
+  .uma-icon-frame-gold {
+    background: linear-gradient(180deg, #ffe359 0%, #f9a516 58%, #e27f05 100%);
+    border-color: #b56202;
+    box-shadow: inset 0 0 0 1.5px #fff5b0, 0 1.5px 0 rgba(98, 93, 126, 0.25);
+    text-shadow: 0 1px 1px rgba(115, 68, 0, 0.75);
+  }
+  .uma-icon-frame-rainbow {
+    background: linear-gradient(135deg, #34d399 0%, #60a5fa 48%, #f472b6 100%);
+    border-color: #7c58a6;
+    text-shadow: 0 1px 1px rgba(60, 35, 90, 0.75);
+  }
+  .uma-icon-frame-evolved {
+    background: linear-gradient(180deg, #ff87c8 0%, #f24a9c 58%, #d62b7e 100%);
+    border-color: #a81c5e;
+    box-shadow: inset 0 0 0 1.5px #ffeaf4, 0 1.5px 0 rgba(98, 93, 126, 0.25);
+    text-shadow: 0 1px 1px rgba(135, 16, 68, 0.75);
+  }
+  .uma-icon-frame-gray {
+    background: linear-gradient(180deg, #b5b2bd 0%, #928e9b 58%, #777380 100%);
+    border-color: #5b5764;
+    box-shadow: inset 0 0 0 1.5px #ebeaef, 0 1.5px 0 rgba(98, 93, 126, 0.22);
+    text-shadow: 0 1px 1px rgba(42, 39, 48, 0.6);
+  }
+  .uma-icon-frame-debuff {
+    background: linear-gradient(180deg, #f25767 0%, #d43246 58%, #b31d32 100%);
+    border-color: #841224;
+    box-shadow: inset 0 0 0 1.5px #ffd6dc, 0 1.5px 0 rgba(98, 93, 126, 0.25);
+    text-shadow: 0 1px 1px rgba(96, 8, 22, 0.75);
+  }
+
+  .uma-get-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 8px;
+    background: #ff5175;
+    border: 1.5px solid #ff5175;
+    box-shadow: inset 0 0 0 1px #ffffff, 0 1.5px 0 rgba(98, 93, 126, 0.35);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .uma-evo-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 7px;
+    border-radius: 9999px;
+    background: #ff5aad;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .uma-evo-cond-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 7px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #ff7cc0 0%, #eb3a93 100%);
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 0 0 1px #c6306b, 0 1.5px 0 rgba(98, 93, 126, 0.3);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    text-shadow: 0 1px 1px rgba(135, 16, 68, 0.8);
+    white-space: nowrap;
+  }
+
+  /* SP ボックス・リボンバー・ゲージ・立体タブ */
+  .uma-sp-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #f7f5f7;
+    border: 1.5px solid #d6d3dc;
+    color: var(--uma-ink);
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  .uma-sp-box {
+    background: #f7f5f7;
+    border: 1.5px solid #d6d3dc;
+    border-radius: 6px;
+    box-shadow: inset 0 1px 2px rgba(60, 50, 70, 0.08);
+  }
+
+  .uma-skillpt-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 3px 10px 3px 5px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #f3f2f6 0%, #ffffff 30%, #ffffff 100%);
+    border: 2px solid #aba6b5;
+    box-shadow: inset 0 2px 3px rgba(98, 93, 126, 0.12);
+  }
+
+  .uma-skillpt-ribbon {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px 4px 10px;
+    background: linear-gradient(180deg, #9ed92c 0%, #90ce20 100%);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 900;
+    text-shadow: 0 1px 1px rgba(57, 105, 0, 0.45);
+    -webkit-clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+    clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+    white-space: nowrap;
+  }
+
+  .uma-skillpt-value {
+    color: var(--uma-sp-orange);
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .uma-gauge-track {
+    width: 100%;
+    height: 14px;
+    padding: 2px;
+    border-radius: 9999px;
+    background: #626160;
+    overflow: hidden;
+  }
+
+  .uma-gauge-fill {
+    position: relative;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #cef194 0%, #c6ec8c 13%, #b5e97b 26%, #a3e36b 38%, #91dd5a 50%, #7ed747 62%, #6dd139 74%, #5fcd29 86%, #54c920 100%);
+    border: 1px solid #5e8d1c;
+    box-shadow: inset 0 1px 0 #97e363, inset 0 -1px 0 #97e363;
+    overflow: hidden;
+    transition: width 0.25s ease;
+  }
+
+  .uma-gauge-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      -55deg,
+      rgba(255, 255, 255, 0.24) 0px,
+      rgba(255, 255, 255, 0.24) 8px,
+      transparent 8px,
+      transparent 16px
+    );
+    animation: uma-stripe-flow 1.4s linear infinite;
+  }
+
+  .uma-tab-strip {
+    box-sizing: border-box;
+    display: grid;
+    gap: 5px;
+    background: #ecebf0;
+    padding: 3px;
+    border-radius: 9999px;
+    border: 1.5px solid #c9c6d1;
+  }
+
+  /* Why identical border-width & no transform/border transition:
+     選択切替時に外枠ボックス寸法が 1px 変化して隣接要素がガタつくのを防ぐため */
+  .uma-tab-btn {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 5px 10px;
+    border-radius: 9999px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.25;
+    cursor: pointer;
+    border-style: solid;
+    border-width: 2px 2.5px 3px 2.5px;
+    transform: none;
+    transition: filter 0.12s ease, color 0.12s ease;
+  }
+  .uma-tab-btn-sm {
+    padding: 3px 8px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  .uma-tab-btn[aria-selected="false"],
+  .uma-tab-btn[aria-pressed="false"] {
+    color: var(--uma-ink);
+    border-color: #cecfd6 #b5b2bd #94969c #b5b2bd;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafd 35%, #f0eff5 65%, #e9e7ef 100%);
+    box-shadow: inset 0 1.5px 0 #ffffff, 0 2px 0 var(--uma-lip);
+  }
+
+  .uma-tab-btn[aria-selected="true"],
+  .uma-tab-btn[aria-pressed="true"] {
+    color: #ffffff;
+    border-color: transparent;
+    text-shadow: 0 1px 1px rgba(42, 92, 4, 0.72);
+    background:
+      linear-gradient(180deg, #a5e005 0%, #95d708 32%, #8ad208 48%, #7ccb08 64%, #6bc20b 82%, #63bb10 100%) padding-box,
+      linear-gradient(180deg, #98d808 0%, #6baf08 55%, #4a8a08 100%) border-box;
+    box-shadow: 0 2px 0 var(--uma-lip);
+  }
+
+  .uma-tab-strip-compact {
+    box-sizing: border-box;
+    display: inline-flex;
+    gap: 3px;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 2px;
+    border-radius: 9999px;
+    border: 1px solid #c9c6d1;
+    box-shadow: 0 1px 0 rgba(57, 105, 0, 0.25);
+  }
+
+  .uma-tab-btn-compact {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 900;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    line-height: 1.2;
+    transform: none;
+    transition: background-color 0.1s ease, color 0.1s ease;
+  }
+  .uma-tab-btn-compact.uma-tab-btn-md {
+    padding: 3px 10px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .uma-tab-btn-compact[aria-selected="false"],
+  .uma-tab-btn-compact[aria-pressed="false"],
+  .uma-tab-btn-compact:not([aria-pressed="true"]):not([aria-selected="true"]) {
+    color: var(--uma-ink);
+    background: transparent;
+  }
+  .uma-tab-btn-compact[aria-selected="false"]:hover,
+  .uma-tab-btn-compact[aria-pressed="false"]:hover,
+  .uma-tab-btn-compact:not([aria-pressed="true"]):not([aria-selected="true"]):hover {
+    background: rgba(236, 235, 240, 0.8);
+  }
+
+  .uma-tab-btn-compact[aria-selected="true"],
+  .uma-tab-btn-compact[aria-pressed="true"] {
+    color: #ffffff;
+    text-shadow: 0 1px 1px rgba(42, 92, 4, 0.72);
+    background:
+      linear-gradient(180deg, #a5e005 0%, #8ad208 48%, #63bb10 100%) padding-box,
+      linear-gradient(180deg, #98d808 0%, #4a8a08 100%) border-box;
+  }
+
+  /* 適性ランクバッジ S〜G (2層 stroke-fill メタリック文字) */
+  .uma-rank-glyph {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 32px;
+    font-family: 'Arial Black', 'Impact', 'Yu Gothic UI', sans-serif;
+    font-weight: 900;
+    font-size: 28px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .uma-rank-glyph::before {
+    content: attr(data-r);
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--rk-stroke);
+    -webkit-text-stroke: 4px var(--rk-stroke);
+    filter: drop-shadow(0 1.5px 0 var(--rk-lip)) drop-shadow(0 1.5px 1.5px rgba(82, 69, 115, 0.38));
+  }
+
+  .uma-rank-glyph::after {
+    content: attr(data-r);
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background-image: var(--rk-fill);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .uma-rank-sm {
+    width: 20px;
+    height: 20px;
+    font-size: 17px;
+  }
+  .uma-rank-sm::before {
+    -webkit-text-stroke: 2.8px var(--rk-stroke);
+  }
+
+  .uma-rank-S { --rk-stroke: #d68600; --rk-lip: #8c5d00; --rk-fill: linear-gradient(180deg, #fff7c6 0%, #ffff9c 32%, #ffef7b 48%, #ffdb4a 68%, #f7c729 88%, #efb618 100%); }
+  .uma-rank-A { --rk-stroke: #ef5d00; --rk-lip: #a53c08; --rk-fill: linear-gradient(180deg, #ffe3b5 0%, #ffc794 34%, #ffb27b 50%, #ffa66b 70%, #ff9239 100%); }
+  .uma-rank-B { --rk-stroke: #c6496b; --rk-lip: #89274c; --rk-fill: linear-gradient(180deg, #ffd7de 0%, #ffbad6 34%, #ffaece 50%, #ff9ec6 70%, #f779a5 100%); }
+  .uma-rank-C { --rk-stroke: #399618; --rk-lip: #216110; --rk-fill: linear-gradient(180deg, #deffc6 0%, #adef94 34%, #9ceb84 50%, #94e77b 70%, #84db6b 100%); }
+  .uma-rank-D { --rk-stroke: #218abd; --rk-lip: #085184; --rk-fill: linear-gradient(180deg, #ceefff 0%, #b5dfff 34%, #a7dcff 50%, #94d3ff 70%, #6bc7ff 100%); }
+  .uma-rank-E { --rk-stroke: #a449bd; --rk-lip: #7b2894; --rk-fill: linear-gradient(180deg, #f7d5ff 0%, #efb2ff 34%, #efaeff 50%, #e48ffc 70%, #d677f1 100%); }
+  .uma-rank-F { --rk-stroke: #5a55ad; --rk-lip: #5251a5; --rk-fill: linear-gradient(180deg, #e9e3ff 0%, #c6beef 34%, #b5b2e7 50%, #ada4ec 70%, #ad9aff 100%); }
+  .uma-rank-G { --rk-stroke: #5a5952; --rk-lip: #393c39; --rk-fill: linear-gradient(180deg, #f7f7f7 0%, #e1e0e1 36%, #cecbce 56%, #d6d3d6 78%, #c6c7c6 100%); }
+
+  .apt-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 3px 5px;
+    border-radius: 7px;
+    background: #f8f7fa;
+    border: 1.5px solid #d6d3dc;
+    box-shadow: 0 1.5px 0 rgba(98, 93, 126, 0.12);
+    font-size: 10px;
+    font-weight: 900;
+    color: var(--uma-ink);
+    cursor: pointer;
+    transition: border-color 0.12s ease, transform 0.08s ease;
+  }
+  .apt-chip:hover {
+    border-color: #76c30f;
+  }
+  .apt-chip:active {
+    transform: scale(0.96);
+  }
+
+  .uma-skill-name {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--uma-ink);
+    line-height: 1.25;
+  }
+
+  .uma-skill-desc {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--uma-ink-muted);
+    line-height: 1.3;
+  }
 }
 
 @keyframes uma-stripe-flow {
@@ -226,7 +850,7 @@ body {
   }
 }
 
-/* スクロールバー (実機リスト風) */
+/* スクロールバー */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -240,5 +864,5 @@ body {
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(91, 67, 51, 0.7);
+  background: rgba(121, 64, 22, 0.7);
 }

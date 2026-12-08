@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
-import { UmaModal } from './UmaModal.tsx';
+import { UmaButton, UmaModal, umaButtonClassName } from './ui/index.ts';
 
 interface BugReportModalProps {
   isOpen: boolean;
@@ -105,16 +105,16 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
               href={opt.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="uma-btn px-3 py-3 flex flex-col items-center justify-center gap-1.5 text-center hover:border-[#76c30f] hover:bg-[#f1fbe8] group"
+              className={umaButtonClassName('white', 'sm', 'py-3 flex-col gap-1.5 text-center group')}
             >
-              <span className="w-10 h-10 rounded-full bg-white border border-[#d6d3dc] group-hover:border-[#76c30f] flex items-center justify-center text-[#5b4333] shadow-xs">
+              <span className="w-10 h-10 rounded-full bg-white border border-[#d6d3dc] group-hover:border-[#76c30f] flex items-center justify-center text-[#794016] shadow-xs">
                 <Icon />
               </span>
-              <span className="font-extrabold text-[13px] text-[#5b4333] inline-flex items-center gap-1">
+              <span className="font-extrabold text-[13px] text-[#794016] inline-flex items-center gap-1">
                 {opt.name}
-                <ExternalLink className="w-3 h-3 text-[#7a6858]" />
+                <ExternalLink className="w-3 h-3 text-[#8b6a52]" />
               </span>
-              <span className="text-[11px] font-medium text-[#7a6858]">{opt.sub}</span>
+              <span className="text-[11px] font-medium text-[#8b6a52]">{opt.sub}</span>
             </a>
           );
         })}
@@ -138,11 +138,12 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
 
         <div className="border-t border-[#e8e5ee] pt-2 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="font-extrabold text-[#5b4333]">X 報告用テンプレート（コピペしてご利用ください）</h4>
-            <button
-              type="button"
+            <h4 className="font-extrabold text-[#794016]">X 報告用テンプレート（コピペしてご利用ください）</h4>
+            <UmaButton
+              variant="white"
+              size="xs"
+              className="px-2.5 text-[11px] shrink-0"
               onClick={handleCopyTemplate}
-              className="uma-btn px-2.5 py-0.5 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0"
             >
               {copied ? (
                 <>
@@ -151,13 +152,13 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
                 </>
               ) : (
                 <>
-                  <Copy className="w-3 h-3 text-[#5b4333]" />
+                  <Copy className="w-3 h-3 text-[#794016]" />
                   コピー
                 </>
               )}
-            </button>
+            </UmaButton>
           </div>
-          <pre className="uma-sp-box px-2.5 py-2 text-[11px] font-mono text-[#5b4333] whitespace-pre-wrap leading-snug select-all">
+          <pre className="uma-sp-box px-2.5 py-2 text-[11px] font-mono text-[#794016] whitespace-pre-wrap leading-snug select-all">
             {X_REPORT_TEMPLATE}
           </pre>
         </div>

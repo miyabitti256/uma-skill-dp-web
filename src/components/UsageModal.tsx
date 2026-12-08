@@ -1,4 +1,4 @@
-import { UmaModal } from './UmaModal.tsx';
+import { UmaModal } from './ui/index.ts';
 
 interface UsageModalProps {
   isOpen: boolean;
