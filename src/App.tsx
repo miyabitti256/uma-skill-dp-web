@@ -102,7 +102,7 @@ function App() {
   useEffect(() => {
     const store = MasterStore.getInstance();
     store
-      .load('/data/skill_master.json')
+      .load(`${import.meta.env.BASE_URL}data/skill_master.json`)
       .then((data) => {
         setCards(data.cards);
         setScenarios(data.scenarios);
@@ -206,7 +206,7 @@ function App() {
 
     const initMsg: MainToWorkerMessage = {
       type: 'init',
-      masterDataUrl: '/data/skill_master.json',
+      masterDataUrl: new URL(`${import.meta.env.BASE_URL}data/skill_master.json`, window.location.origin).href,
     };
     worker.postMessage(initMsg);
 

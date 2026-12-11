@@ -1,55 +1,53 @@
-import { UmaModal } from './ui/index.ts';
+import { useEffect } from 'react';
 
 interface UsageModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+/**
+ * index.html 内の静的 <dialog id="usage-dialog"> を制御するモーダルコントローラ。
+ * Why native <dialog> in index.html: 3カラム一画面レイアウトを崩さずに、
+ * 初期HTMLへ使い方・対応機能・FAQ・関連リンクを含めて検索エンジンからも読めるようにするため。
+ */
 export function UsageModal({ isOpen, onClose }: UsageModalProps) {
-  return (
-    <UmaModal isOpen={isOpen} onClose={onClose} title="使い方" titleId="usage-modal-title">
-      <div className="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
-        <h3 className="font-extrabold text-[#3c8604]">1. 画面共有・スキル読み取り</h3>
-        <ul className="list-disc pl-4 space-y-0.5 font-medium">
-          <li>
-            左上の <strong>「ウィンドウ共有」</strong> からウマ娘のウィンドウを選択（または
-            <strong>「動画/画像読込」</strong>・ドラッグ＆ドロップ）します。
-          </li>
-          <li>
-            ゲーム内の <strong>「ウマ娘詳細」</strong> を映すと、バ場・距離・脚質適性と育成ウマ娘を自動設定します。
-          </li>
-          <li>
-            <strong>スキル獲得画面</strong> をスクロールすると、所持スキルPtとスキル一覧が自動蓄積されます。
-          </li>
-        </ul>
-      </div>
+  useEffect(() => {
+    const dialog = document.getElementById('usage-dialog') as HTMLDialogElement | null;
+    if (!dialog) return;
 
-      <div className="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
-        <h3 className="font-extrabold text-[#3c8604]">2. 最適スキルの確認</h3>
-        <ul className="list-disc pl-4 space-y-0.5 font-medium">
-          <li>
-            中央の <strong>「取得推奨スキル」</strong> に所持SP内で評価点合計が最大になる組み合わせが表示されます。
-          </li>
-          <li>
-            各カードの <strong>＋ボタン</strong> で獲得済へ切替、鍵ボタンで必須取得ロック、禁止ボタンで候補から除外できます。
-          </li>
-          <li>
-            育成ウマ娘・シナリオを選択すると、下部に推奨進化スキル選択が表示されます。
-          </li>
-        </ul>
-      </div>
+    const handleCancel = (e: Event) => {
+      e.preventDefault();
+      onClose();
+    };
 
-      <div className="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
-        <h3 className="font-extrabold text-[#3c8604]">3. 認識一覧の調整</h3>
-        <ul className="list-disc pl-4 space-y-0.5 font-medium">
-          <li>
-            右の <strong>「認識済みスキル」</strong> で SP 数値クリックによる手動修正、状態切替（未選択 / 選択中 / 獲得済）、<strong>降順 / 昇順</strong> 切替が行えます。
-          </li>
-          <li>
-            別の育成へ移る際は右上の <strong>「クリア」</strong> で一覧をリセットできます。
-          </li>
-        </ul>
-      </div>
-    </UmaModal>
-  );
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target === dialog || target?.closest('[data-close-usage-dialog]')) {
+        onClose();
+      }
+    };
+
+    dialog.addEventListener('cancel', handleCancel);
+    dialog.addEventListener('click', handleClick);
+
+    return () => {
+      dialog.removeEventListener('cancel', handleCancel);
+      dialog.removeEventListener('click', handleClick);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = document.getElementById('usage-dialog') as HTMLDialogElement | null;
+    if (!dialog) return;
+
+    if (isOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  return null;
 }

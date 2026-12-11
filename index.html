@@ -3,10 +3,251 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ウマ娘スキル評価点最大化</title>
+    <title>【ウマ娘】スキル評価点最大化シミュレーター｜PC版画面共有・自動認識・技能試験対応</title>
+    <meta
+      name="description"
+      content="PC版ウマ娘（DMM・Steam）向けの無料スキル評価点最大化シミュレーター。ゲーム画面の共有や録画動画・スクショから所持スキルPt・ヒントLv・10適性・覚醒Lvを自動認識し、手入力不要で査定最大化のスキル構成・進化スキル・トレーナー技能試験（フリー課程）のスコア計算までブラウザ完結で行えます。"
+    />
+    <link rel="canonical" href="https://tools.miyabitti.com/umamusume/skill-simulator/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="miyabitti Tools" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:url" content="https://tools.miyabitti.com/umamusume/skill-simulator/" />
+    <meta
+      property="og:title"
+      content="【ウマ娘】スキル評価点最大化シミュレーター｜PC版画面共有・自動認識・技能試験対応"
+    />
+    <meta
+      property="og:description"
+      content="PC版ウマ娘（DMM・Steam）向けの無料スキル評価点最大化シミュレーター。画面共有・動画・スクショから所持スキルPtやヒント割引後SPをリアルタイム認識し、進化スキルや技能試験スコアまでブラウザ完結で最適化します。"
+    />
+    <meta property="og:image" content="https://tools.miyabitti.com/umamusume/skill-simulator/ogp.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="【ウマ娘】スキル評価点最大化シミュレーター｜PC版画面共有・自動認識・技能試験対応"
+    />
+    <meta
+      name="twitter:description"
+      content="PC版ウマ娘（DMM・Steam）向け。画面共有してスクロールするだけでスキルとヒント割引後SPを自動認識し、評価点最大の取り方と進化スキルを一瞬で計算します。"
+    />
+    <meta name="twitter:image" content="https://tools.miyabitti.com/umamusume/skill-simulator/ogp.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "ウマ娘 スキル評価点最大化シミュレーター",
+            "url": "https://tools.miyabitti.com/umamusume/skill-simulator/",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web Browser (PC / DMM・Steam版ウマ娘向け)",
+            "inLanguage": "ja",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "JPY"
+            },
+            "description": "PC版ウマ娘（DMM・Steam）の画面共有・動画・スクショから所持スキルPt・スキル名・ヒント割引後の必要Pt・適性・覚醒Lvを自動認識し、評価点最大化およびトレーナー技能試験の最適スキル構成をブラウザ完結で計算する無料シミュレーター。",
+            "author": {
+              "@type": "Person",
+              "name": "miyabitti",
+              "url": "https://miyabitti.com/"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "スマホ版のウマ娘でも使えますか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "PC版（DMM・Steam・日本版）専用です。画像認識がPC版のUIレイアウト前提で実装されているため、スマホ版の画面やスクリーンショットには対応していません。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "ゲーム画面の映像やデータが外部サーバーに送信されますか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "送信されません。画像認識から2段階DPによるスキル評価点最大化計算まですべて手元のブラウザ内で完結します。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "進化スキルやトレーナー技能試験（フリー課程）にも対応していますか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "対応しています。自前覚醒（Lv3・Lv5・Lv7）・シナリオ進化・継承進化の割り当てやスキル所持数などの進化条件、紫スキル（マイナススキル）解除、白・金・進化ボーナス込みの技能試験スコア計算まで一括で最適化します。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="uma-bg-pattern text-[#794016] antialiased min-h-screen">
     <div id="root"></div>
+
+    <dialog id="usage-dialog" aria-labelledby="usage-modal-title" class="uma-native-dialog">
+      <div class="uma-window shadow-2xl flex flex-col max-h-[calc(100dvh-24px)]">
+        <div class="uma-dialog-bar shrink-0">
+          <h2 id="usage-modal-title" class="text-sm font-black text-center">使い方</h2>
+          <button
+            type="button"
+            data-close-usage-dialog
+            aria-label="モーダルを閉じる"
+            class="uma-btn-close"
+          >
+            <svg viewBox="0 0 100 100" class="w-[17px] h-[17px]" aria-hidden="true">
+              <defs>
+                <linearGradient id="usage-close-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f77942" />
+                  <stop offset="50%" stop-color="#ef5e4c" />
+                  <stop offset="100%" stop-color="#e32f52" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M24 24 L76 76 M76 24 L24 76"
+                stroke="#de244a"
+                stroke-width="23"
+                stroke-linecap="round"
+                fill="none"
+              />
+              <path
+                d="M24 24 L76 76 M76 24 L24 76"
+                stroke="url(#usage-close-grad)"
+                stroke-width="16.5"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div class="uma-window-body p-3.5 space-y-2.5 text-xs text-[#794016] leading-relaxed overflow-y-auto">
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
+            <h3 class="font-extrabold text-[#3c8604]">ウマ娘 スキル評価点最大化シミュレーターとは</h3>
+            <p class="font-medium">
+              <strong>PC版ウマ娘（DMM・Steam・日本版）専用</strong>の無料スキル評価点最大化（査定最大化）ツールです。ゲーム画面をブラウザに共有してスクロールするだけで、所持スキルPt（SP）・ヒント割引後の必要Pt・10適性・育成ウマ娘・覚醒Lvをリアルタイムで読み取り、<strong>手入力不要</strong>で評価点が最大になるスキル構成と推奨進化をブラウザ完結で計算します。
+            </p>
+          </div>
+
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
+            <h3 class="font-extrabold text-[#3c8604]">1. 画面共有・スキル読み取り</h3>
+            <ul class="list-disc pl-4 space-y-0.5 font-medium">
+              <li>
+                左上の <strong>「ウィンドウ共有」</strong> からウマ娘のウィンドウを選択（または
+                <strong>「動画/画像読込」</strong>・ドラッグ＆ドロップで <code>.mp4</code> / <code>.webm</code> / <code>.png</code> / <code>.jpg</code> を読込）します。
+              </li>
+              <li>
+                ゲーム内の <strong>「ウマ娘詳細」</strong> を映すと、バ場・距離・脚質の 10 適性と育成ウマ娘・覚醒Lv（Lv1〜7）を自動設定します。
+              </li>
+              <li>
+                <strong>スキル獲得画面</strong> をゆっくりスクロールすると、所持スキルPtとスキル一覧（未選択 / 選択中 / 獲得済）が自動蓄積されます。認識精度を安定させるため、ウィンドウサイズは横画面 <strong>1000×560 以上</strong> / 縦画面 <strong>380×670 以上</strong> を推奨します。
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
+            <h3 class="font-extrabold text-[#3c8604]">2. 最適スキル・進化・技能試験スコアの確認</h3>
+            <ul class="list-disc pl-4 space-y-0.5 font-medium">
+              <li>
+                中央の <strong>「取得推奨スキル」</strong> に所持SP内で評価点合計が最大になる組み合わせが表示されます。通常の<strong>評価点</strong>モードに加え、白・金・進化スキルボーナス込みの<strong>技能試験（トレーナー技能試験・フリー課程）</strong>モードにも切り替えられます。
+              </li>
+              <li>
+                各カードの <strong>＋ボタン</strong> で獲得済へ切替、鍵ボタンで必須取得ロック、禁止ボタンで候補から除外できます。
+              </li>
+              <li>
+                育成ウマ娘・シナリオを選択すると、自前覚醒（Lv3・Lv5・Lv7）・シナリオ進化・継承進化・スキル所持数などの進化条件・紫スキル（マイナススキル）解除・適性低下時の進化見送りまで含めた <strong>推奨進化スキル選択</strong> が表示されます。
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
+            <h3 class="font-extrabold text-[#3c8604]">3. 認識一覧の調整</h3>
+            <ul class="list-disc pl-4 space-y-0.5 font-medium">
+              <li>
+                右の <strong>「認識済みスキル」</strong> で SP 数値クリックによる手動修正、状態切替（未選択 / 選択中 / 獲得済）、<strong>降順 / 昇順</strong> 切替が行えます。
+              </li>
+              <li>
+                別の育成へ移る際は右上の <strong>「クリア」</strong> で一覧をリセットできます。
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1.5">
+            <h3 class="font-extrabold text-[#3c8604]">よくある質問（FAQ）</h3>
+            <dl class="space-y-1 font-medium">
+              <div>
+                <dt class="font-extrabold text-[#512b0f]">Q. スマホ版でも使えますか？</dt>
+                <dd class="pl-2">PC版（DMM / Steam / 日本版）専用です。スマホ版の画面レイアウトには対応していません。</dd>
+              </div>
+              <div>
+                <dt class="font-extrabold text-[#512b0f]">Q. ゲーム画面の映像は外部サーバーへ送信されますか？</dt>
+                <dd class="pl-2">一切送信されません。画像認識から最適化計算まですべて手元のブラウザ内で完結します。</dd>
+              </div>
+              <div>
+                <dt class="font-extrabold text-[#512b0f]">Q. 他の評価点シミュレーターと結果が違うことがあります</dt>
+                <dd class="pl-2">進化条件を満たすための白スキル追加取得や覚醒Lv7を含む3枠進化、紫スキル解除、適性低下時の進化見送りまで厳密に最適解を計算しているため、より高評価な構成を提案することがあります。</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="bg-white rounded-lg border border-[#d6d3dc] p-2.5 space-y-1">
+            <h3 class="font-extrabold text-[#3c8604]">解説記事・関連リンク</h3>
+            <ul class="list-disc pl-4 space-y-0.5 font-medium">
+              <li>
+                <a
+                  href="https://blog.miyabitti.com/articles/umamusume-skill-simulator"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[#3c8604] underline hover:text-[#2a6203]"
+                >詳しい使い方・紹介記事（miyabittiのブログ）</a>
+              </li>
+              <li>
+                <a
+                  href="https://tech.miyabitti.com/article/umamusume-web-tool/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[#3c8604] underline hover:text-[#2a6203]"
+                >Pure TypeScript 60FPS画面認識＆2段階DPの技術解説（miyabittiのテックブログ）</a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/miyabitti256/uma-skill-dp-web"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[#3c8604] underline hover:text-[#2a6203]"
+                >ソースコード（GitHub: miyabitti256/uma-skill-dp-web）</a>
+              </li>
+              <li>
+                <a
+                  href="https://tools.miyabitti.com/"
+                  class="text-[#3c8604] underline hover:text-[#2a6203]"
+                >miyabitti Tools ツール一覧へ</a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex justify-center pt-1">
+            <button
+              type="button"
+              data-close-usage-dialog
+              class="uma-btn-3d uma-btn-green px-7 py-1.5 text-xs"
+            >
+              <span class="inline-flex items-center justify-center gap-1">閉じる</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

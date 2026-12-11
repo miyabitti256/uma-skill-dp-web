@@ -32,7 +32,7 @@ export class MasterStore {
     return MasterStore.instance;
   }
 
-  public async load(url = '/data/skill_master.json'): Promise<SkillMasterData> {
+  public async load(url = `${import.meta.env?.BASE_URL ?? '/'}data/skill_master.json`): Promise<SkillMasterData> {
     if (this.data) return this.data;
 
     const res = await fetch(url);

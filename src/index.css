@@ -192,6 +192,27 @@
     overflow: hidden;
   }
 
+  /* index.html 内の静的ネイティブ <dialog> モーダル */
+  .uma-native-dialog {
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    width: min(100% - 24px, 42rem);
+    max-width: 42rem;
+    max-height: calc(100dvh - 24px);
+    overflow: visible;
+    color: var(--uma-ink);
+  }
+
+  .uma-native-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  .uma-native-dialog:not([open]) {
+    display: none;
+  }
+
   .uma-window-body {
     background: #f9f9f9;
   }
